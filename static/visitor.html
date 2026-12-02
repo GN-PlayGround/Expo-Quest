@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Pengunjung — ExpoQuest</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">🧭</div>
+        <div>
+          <div>ExpoQuest Pengunjung</div>
+          <div class="muted" id="visitor-identity">Memuat profil...</div>
+        </div>
+      </div>
+      <div class="user-pill">
+        <span class="pill success" id="badge-counter">0 / 0 Lencana Stand</span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="logoutUser()">Keluar</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="grid-2">
+      <!-- Scan Barcode & Form Penilaian -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">📷 Scan Barcode Stand Produk</h2>
+            <p class="card-subtitle">Scan QR stand menggunakan kamera atau masukkan kode stand.</p>
+          </div>
+        </div>
+
+        <div class="scanner-box">
+          <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-start-scan">Buka Kamera Scan</button>
+            <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-stop-scan">Tutup Kamera</button>
+          </div>
+          <video id="scanner-video" class="scanner-video hidden" playsinline muted></video>
+          <p id="scanner-status" class="muted" style="margin: 8px 0 0;">
+            Atau masukkan kode stand yang tertera di booth produk:
+          </p>
+        </div>
+
+        <form id="form-lookup" style="display: flex; gap: 8px; margin-bottom: 16px;">
+          <input id="input-stand-code" type="text" placeholder="Contoh: STAND-01" required />
+          <button type="submit" class="btn btn-primary">Cari Stand</button>
+        </form>
+
+        <!-- Stand Evaluation Box -->
+        <div id="stand-review-box" class="hidden" style="border-top: 1px solid var(--border); padding-top: 16px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+            <div>
+              <span class="pill" id="stand-code-pill">STAND-01</span>
+              <h3 id="stand-product-name" style="margin: 6px 0 2px;">Nama Produk</h3>
+              <div class="muted" id="stand-meta">Kategori • Oleh Tim</div>
+            </div>
+            <div style="text-align: center;">
+              <div id="stand-badge-icon" style="font-size: 2rem;">🏅</div>
+              <div class="muted" id="stand-badge-name" style="font-size: 0.78rem;">Lencana</div>
+            </div>
+          </div>
+          <p id="stand-desc" style="margin: 10px 0 14px; font-size: 0.92rem;"></p>
+
+          <div id="already-reviewed-banner" class="hidden" style="background: var(--success-soft); border: 1px solid #6ee7b7; border-radius: 10px; padding: 12px;">
+            <strong style="color: #047857;">✅ Anda sudah menilai stand ini &amp; memperoleh lencananya!</strong>
+            <div id="already-reviewed-detail" class="muted" style="margin-top: 4px; color: #065f46;"></div>
+          </div>
+
+          <form id="form-submit-review">
+            <div class="form-group">
+              <label>Rating Produk (1 - 5 Bintang)</label>
+              <div class="star-picker" id="star-picker">
+                <button type="button" class="star-btn" data-val="1">★</button>
+                <button type="button" class="star-btn" data-val="2">★</button>
+                <button type="button" class="star-btn" data-val="3">★</button>
+                <button type="button" class="star-btn" data-val="4">★</button>
+                <button type="button" class="star-btn" data-val="5">★</button>
+                <span class="muted" id="rating-label" style="margin-left: 8px;">Pilih bintang</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="review-comment">Ulasan (Kritik &amp; Saran)</label>
+              <textarea id="review-comment" required minlength="3" placeholder="Tulis kritik membangun, saran fitur, atau kesan Anda terhadap karya ini..."></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-success" style="width: 100%;">
+              Kirim Penilaian &amp; Klaim Lencana
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Koleksi Lencana -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🏅 Paspor Lencana Pengunjung</h2>
+            <p class="card-subtitle">Kunjungi &amp; nilai setiap stand untuk membuka semua lencana!</p>
+          </div>
+        </div>
+
+        <h4 style="margin: 0 0 10px; font-size: 0.92rem; color: var(--muted);">Lencana Pencapaian</h4>
+        <div class="badge-grid" id="milestone-badges-grid" style="margin-bottom: 18px;"></div>
+
+        <h4 style="margin: 0 0 10px; font-size: 0.92rem; color: var(--muted);">Lencana Stand Karya</h4>
+        <div class="badge-grid" id="stand-badges-grid"></div>
+      </section>
+    </div>
+
+    <!-- Leaderboard 1-hour snapshot -->
+    <section class="card" id="leaderboard-card"></section>
+
+    <!-- Riwayat Penilaian -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">📝 Riwayat Penilaian Saya</h2>
+          <p class="card-subtitle">Daftar kritik &amp; saran yang sudah Anda kirimkan (anonim bagi pemilik produk).</p>
+        </div>
+      </div>
+      <div id="my-reviews-list"></div>
+    </section>
+  </main>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/qr-scanner.js"></script>
+  <script>
+    let currentStandCode = null;
+    let selectedRating = 0;
+
+    function setStarRating(val) {
+      selectedRating = val;
+      document.querySelectorAll("#star-picker .star-btn").forEach((btn) => {
+        const bVal = Number(btn.dataset.val);
+        btn.classList.toggle("active", bVal <= val);
+      });
+      const labels = ["", "Kurang", "Cukup", "Bagus", "Sangat Bagus", "Luar Biasa!"];
+      document.getElementById("rating-label").textContent = val ? `${val}/5 (${labels[val]})` : "Pilih bintang";
+    }
+
+    document.querySelectorAll("#star-picker .star-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setStarRating(Number(btn.dataset.val)));
+    });
+
+    const scanner = new NativeQrScanner({
+      videoEl: document.getElementById("scanner-video"),
+      statusEl: document.getElementById("scanner-status"),
+      onDetected: (rawCode) => {
+        document.getElementById("btn-stop-scan").classList.add("hidden");
+        document.getElementById("btn-start-scan").classList.remove("hidden");
+        document.getElementById("input-stand-code").value = rawCode;
+        lookupStand(rawCode);
+      },
+    });
+
+    document.getElementById("btn-start-scan").addEventListener("click", async () => {
+      document.getElementById("btn-start-scan").classList.add("hidden");
+      document.getElementById("btn-stop-scan").classList.remove("hidden");
+      await scanner.start();
+      if (!scanner.running) {
+        document.getElementById("btn-stop-scan").classList.add("hidden");
+        document.getElementById("btn-start-scan").classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("btn-stop-scan").addEventListener("click", () => {
+      scanner.stop();
+      document.getElementById("btn-stop-scan").classList.add("hidden");
+      document.getElementById("btn-start-scan").classList.remove("hidden");
+      document.getElementById("scanner-status").textContent = "Kamera ditutup.";
+    });
+
+    async function lookupStand(rawCode) {
+      const code = rawCode.trim();
+      if (!code) return;
+      try {
+        const data = await apiFetch(`/api/visitor/stand?code=${encodeURIComponent(code)}`);
+        const stand = data.stand;
+        currentStandCode = stand.stand_code;
+
+        document.getElementById("stand-review-box").classList.remove("hidden");
+        document.getElementById("stand-code-pill").textContent = stand.stand_code;
+        document.getElementById("stand-product-name").textContent = stand.product_name;
+        document.getElementById("stand-meta").textContent = `${stand.category} • Oleh ${stand.owner_name}`;
+        document.getElementById("stand-desc").textContent = stand.description;
+        document.getElementById("stand-badge-icon").textContent = stand.badge_icon;
+        document.getElementById("stand-badge-name").textContent = stand.badge_name;
+
+        const alreadyBox = document.getElementById("already-reviewed-banner");
+        const reviewForm = document.getElementById("form-submit-review");
+        if (data.already_reviewed && data.my_review) {
+          alreadyBox.classList.remove("hidden");
+          reviewForm.classList.add("hidden");
+          document.getElementById("already-reviewed-detail").textContent =
+            `Rating Anda: ${renderStarsText(data.my_review.rating)} (${data.my_review.rating}/5) — "${data.my_review.comment}"`;
+        } else {
+          alreadyBox.classList.add("hidden");
+          reviewForm.classList.remove("hidden");
+          setStarRating(0);
+          document.getElementById("review-comment").value = "";
+        }
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    document.getElementById("form-lookup").addEventListener("submit", (e) => {
+      e.preventDefault();
+      lookupStand(document.getElementById("input-stand-code").value);
+    });
+
+    document.getElementById("form-submit-review").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!currentStandCode) return;
+      if (selectedRating < 1 || selectedRating > 5) {
+        showToast("Silakan pilih rating 1 sampai 5 bintang terlebih dahulu.", "error");
+        return;
+      }
+      const comment = document.getElementById("review-comment").value.trim();
+      try {
+        const res = await apiFetch("/api/visitor/review", {
+          method: "POST",
+          body: JSON.stringify({
+            stand_code: currentStandCode,
+            rating: selectedRating,
+            comment,
+          }),
+        });
+        showToast(res.message, "success");
+        await Promise.all([loadDashboard(), lookupStand(currentStandCode)]);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    async function loadDashboard() {
+      const data = await apiFetch("/api/visitor/dashboard");
+      const p = data.profile;
+      document.getElementById("visitor-identity").textContent =
+        `${p.nama} (${p.nim}) • ${p.fakultas} / ${p.prodi}`;
+      document.getElementById("badge-counter").textContent =
+        `${data.visited_count} / ${data.total_stands} Lencana Stand`;
+
+      const milestoneGrid = document.getElementById("milestone-badges-grid");
+      milestoneGrid.innerHTML = data.milestone_badges
+        .map(
+          (m) => `
+          <div class="badge-card ${m.unlocked ? "unlocked" : "locked"}">
+            <div class="badge-icon">${escapeHtml(m.icon)}</div>
+            <div class="badge-name">${escapeHtml(m.name)}</div>
+            <div class="badge-sub">${escapeHtml(m.desc)}</div>
+            <div class="badge-sub" style="margin-top:6px; font-weight:700;">
+              ${m.unlocked ? "✅ Terbuka" : `🔒 Target ${m.target} Stand`}
+            </div>
+          </div>
+        `
+        )
+        .join("");
+
+      const standGrid = document.getElementById("stand-badges-grid");
+      standGrid.innerHTML = data.stand_badges.length
+        ? data.stand_badges
+            .map(
+              (b) => `
+            <div class="badge-card ${b.unlocked ? "unlocked" : "locked"}">
+              <div class="badge-icon">${escapeHtml(b.badge_icon)}</div>
+              <div class="badge-name">${escapeHtml(b.badge_name)}</div>
+              <div class="badge-sub">${escapeHtml(b.product_name)}${b.unlocked ? ` (${escapeHtml(b.stand_code)})` : ""}</div>
+              <div class="badge-sub" style="margin-top:6px; font-weight:700;">
+                ${b.unlocked ? "✅ Didapat" : "🔒 Scan Barcode Stand"}
+              </div>
+            </div>
+          `
+            )
+            .join("")
+        : `<p class="muted">Belum ada stand yang terdaftar.</p>`;
+
+      const reviewsEl = document.getElementById("my-reviews-list");
+      reviewsEl.innerHTML = data.reviews.length
+        ? data.reviews
+            .map(
+              (r) => `
+            <div class="review-item">
+              <div class="review-meta">
+                <strong>${escapeHtml(r.badge_icon)} ${escapeHtml(r.product_name)} (${escapeHtml(r.stand_code)})</strong>
+                <span class="stars-text">${renderStarsText(r.rating)} (${r.rating}/5)</span>
+              </div>
+              <div>${escapeHtml(r.comment)}</div>
+              <div class="muted" style="margin-top:4px;">${escapeHtml(formatDateTime(r.reviewed_at))}</div>
+            </div>
+          `
+            )
+            .join("")
+        : `<p class="muted">Belum ada penilaian. Scan barcode stand untuk mulai menilai!</p>`;
+    }
+
+    async function loadLeaderboard() {
+      const snapshot = await apiFetch("/api/ranking");
+      renderLeaderboardWidget("leaderboard-card", snapshot, loadLeaderboard);
+    }
+
+    (async () => {
+      const user = await requireSession("visitor");
+      if (!user) return;
+      await Promise.all([loadDashboard(), loadLeaderboard()]);
+
+      const params = new URLSearchParams(window.location.search);
+      const scannedCode = params.get("code");
+      if (scannedCode) {
+        document.getElementById("input-stand-code").value = scannedCode;
+        await lookupStand(scannedCode);
+      }
+    })();
+  </script>
+</body>
+</html>

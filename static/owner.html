@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Pemilik Produk — ExpoQuest</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">🚀</div>
+        <div>
+          <div>Dashboard Pemilik Produk</div>
+          <div class="muted" id="owner-identity">Memuat data stand...</div>
+        </div>
+      </div>
+      <div class="user-pill">
+        <span class="pill" id="stand-code-badge">STAND</span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="logoutUser()">Keluar</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="grid-2">
+      <!-- Info Stand & QR Code -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" id="product-title">Produk Karya</h2>
+            <p class="card-subtitle" id="product-category">Kategori</p>
+          </div>
+          <span class="pill success" id="badge-info">🏅 Lencana</span>
+        </div>
+        <p id="product-description" style="margin: 0 0 16px; font-size: 0.94rem;"></p>
+
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
+          <div class="qr-frame" id="qr-container">
+            <div class="muted">Memuat QR Code...</div>
+          </div>
+          <div class="muted" style="text-align: center;">
+            Pajang QR/Barcode ini di stand Anda agar pengunjung dapat melakukan scan dan memberi penilaian.
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;" class="no-print">
+            <button type="button" class="btn btn-primary btn-sm" onclick="openQrModal()">
+              🔍 Perbesar / Cetak Poster
+            </button>
+            <a id="btn-download-qr" class="btn btn-secondary btn-sm" href="#">
+              ⬇️ Download SVG
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Statistik Rating -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">⭐ Statistik Penilaian Stand</h2>
+            <p class="card-subtitle">Ringkasan rating &amp; jumlah penilai secara real-time untuk stand Anda.</p>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom: 18px;">
+          <div class="kpi" style="box-shadow: none; background: var(--surface-alt);">
+            <div class="kpi-label">Rata-rata Rating</div>
+            <div class="kpi-value" id="stat-avg-rating">0.00</div>
+            <div class="stars-text" id="stat-avg-stars">☆☆☆☆☆</div>
+          </div>
+          <div class="kpi" style="box-shadow: none; background: var(--surface-alt);">
+            <div class="kpi-label">Total Pengunjung Penilai</div>
+            <div class="kpi-value" id="stat-review-count">0</div>
+            <div class="muted">Ulasan masuk</div>
+          </div>
+        </div>
+
+        <div id="rating-distribution"></div>
+      </section>
+    </div>
+
+    <!-- Ulasan Anonim -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">💬 Kritik &amp; Saran Pengunjung (Anonim)</h2>
+          <p class="card-subtitle">
+            Identitas pemberi penilaian (Nama, NIM, Fakultas, Prodi) disembunyikan sepenuhnya untuk menjaga objektivitas.
+          </p>
+        </div>
+        <span class="pill neutral">🔒 Mode Anonim Aktif</span>
+      </div>
+      <div id="anonymous-reviews-list"></div>
+    </section>
+
+    <!-- Leaderboard 1-hour snapshot -->
+    <section class="card" id="leaderboard-card"></section>
+  </main>
+
+  <!-- Modal Perbesar & Cetak QR -->
+  <div class="modal-backdrop" id="qr-modal" onclick="if(event.target === this) closeQrModal()">
+    <div class="modal-card">
+      <h2 id="modal-product-name" style="margin: 0 0 4px;">Nama Produk</h2>
+      <p class="muted" id="modal-stand-code" style="margin: 0 0 14px;">Kode Stand</p>
+      <div id="modal-qr-svg" style="display: flex; justify-content: center; margin-bottom: 12px;"></div>
+      <p style="font-size: 0.9rem; margin: 0 0 16px;">
+        Scan QR Code ini untuk memberi rating, kritik &amp; saran, serta klaim lencana stand!
+      </p>
+      <div style="display: flex; gap: 8px; justify-content: center;" class="no-print">
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">🖨️ Cetak Poster</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeQrModal()">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    let cachedQrSvg = "";
+
+    function openQrModal() {
+      document.getElementById("modal-qr-svg").innerHTML = cachedQrSvg;
+      document.getElementById("qr-modal").classList.add("open");
+    }
+
+    function closeQrModal() {
+      document.getElementById("qr-modal").classList.remove("open");
+    }
+
+    async function loadOwnerDashboard() {
+      const data = await apiFetch("/api/owner/dashboard");
+      const { owner, product, stats, reviews } = data;
+
+      document.getElementById("owner-identity").textContent = `${owner.nama} (@${owner.username})`;
+      document.getElementById("stand-code-badge").textContent = product.stand_code;
+      document.getElementById("product-title").textContent = product.product_name;
+      document.getElementById("product-category").textContent = `${product.category} • Kode Stand: ${product.stand_code}`;
+      document.getElementById("product-description").textContent = product.description;
+      document.getElementById("badge-info").textContent = `${product.badge_icon} ${product.badge_name}`;
+
+      document.getElementById("modal-product-name").textContent = product.product_name;
+      document.getElementById("modal-stand-code").textContent = `Stand ${product.stand_code} • ${product.category}`;
+
+      // Fetch QR SVG encoding current origin
+      const origin = encodeURIComponent(window.location.origin);
+      const qrRes = await fetch(`/api/owner/qr?base_url=${origin}`, { credentials: "same-origin" });
+      if (qrRes.ok) {
+        cachedQrSvg = await qrRes.text();
+        document.getElementById("qr-container").innerHTML =
+          cachedQrSvg + `<strong>Kode: ${escapeHtml(product.stand_code)}</strong>`;
+      }
+      document.getElementById("btn-download-qr").href =
+        `/api/owner/qr?base_url=${origin}&download=1`;
+
+      // Stats
+      document.getElementById("stat-avg-rating").textContent = Number(stats.avg_rating).toFixed(2);
+      document.getElementById("stat-avg-stars").textContent = renderStarsText(stats.avg_rating);
+      document.getElementById("stat-review-count").textContent = stats.review_count;
+
+      const total = stats.review_count || 1;
+      const distHtml = [5, 4, 3, 2, 1]
+        .map((star) => {
+          const count = stats.distribution[String(star)] || 0;
+          const pct = Math.round((count / total) * 100);
+          return `
+            <div class="bar-row">
+              <span style="width: 44px; font-weight: 600;">${star} ★</span>
+              <div class="bar-track"><div class="bar-fill" style="width: ${stats.review_count ? pct : 0}%;"></div></div>
+              <span style="width: 48px; text-align: right;" class="muted">${count}</span>
+            </div>
+          `;
+        })
+        .join("");
+      document.getElementById("rating-distribution").innerHTML = distHtml;
+
+      // Anonymous reviews list
+      const listEl = document.getElementById("anonymous-reviews-list");
+      listEl.innerHTML = reviews.length
+        ? reviews
+            .map(
+              (r, idx) => `
+            <div class="review-item">
+              <div class="review-meta">
+                <strong>Pengunjung Anonim #${reviews.length - idx}</strong>
+                <span class="stars-text">${renderStarsText(r.rating)} (${r.rating}/5)</span>
+              </div>
+              <div>${escapeHtml(r.comment)}</div>
+              <div class="muted" style="margin-top:4px;">${escapeHtml(formatDateTime(r.created_at))}</div>
+            </div>
+          `
+            )
+            .join("")
+        : `<p class="muted">Belum ada ulasan yang masuk untuk stand ini.</p>`;
+    }
+
+    async function loadLeaderboard() {
+      const snapshot = await apiFetch("/api/ranking");
+      renderLeaderboardWidget("leaderboard-card", snapshot, loadLeaderboard);
+    }
+
+    (async () => {
+      const user = await requireSession("owner");
+      if (!user) return;
+      await Promise.all([loadOwnerDashboard(), loadLeaderboard()]);
+    })();
+  </script>
+</body>
+</html>

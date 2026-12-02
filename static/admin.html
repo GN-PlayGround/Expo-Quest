@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Super Admin — ExpoQuest</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">🛡️</div>
+        <div>
+          <div>Super Admin Pameran</div>
+          <div class="muted" id="admin-identity">Memuat sesi admin...</div>
+        </div>
+      </div>
+      <div class="user-pill">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="forceRefreshRanking()">
+          🔄 Paksa Update Peringkat Sekarang
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="logoutUser()">Keluar</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Summary KPIs -->
+    <section class="grid-4" style="margin-bottom: 18px;">
+      <div class="kpi">
+        <div class="kpi-label">Total Stand &amp; Produk</div>
+        <div class="kpi-value" id="kpi-stands">0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Total Pengunjung Terdaftar</div>
+        <div class="kpi-value" id="kpi-visitors">0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Total Penilaian Masuk</div>
+        <div class="kpi-value" id="kpi-reviews">0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Rata-rata Rating Keseluruhan</div>
+        <div class="kpi-value" id="kpi-avg">0.00</div>
+      </div>
+    </section>
+
+    <!-- Leaderboard 1-hour snapshot -->
+    <section class="card" id="leaderboard-card"></section>
+
+    <div class="grid-2">
+      <!-- Tambah Akun Pemilik Produk -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">➕ Tambah Akun Pemilik Produk</h2>
+            <p class="card-subtitle">Buatkan akun login sekaligus data stand &amp; lencana produk.</p>
+          </div>
+        </div>
+
+        <form id="form-add-owner">
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="own-username">Username Login</label>
+              <input id="own-username" type="text" required placeholder="Contoh: owner4" />
+            </div>
+            <div class="form-group">
+              <label for="own-password">Password</label>
+              <input id="own-password" type="password" required minlength="4" placeholder="Minimal 4 karakter" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="own-nama">Nama Pemilik / Tim</label>
+              <input id="own-nama" type="text" required placeholder="Contoh: Tim RoboCampus" />
+            </div>
+            <div class="form-group">
+              <label for="own-stand">Kode Stand (Unik)</label>
+              <input id="own-stand" type="text" required placeholder="Contoh: STAND-04" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="own-product">Nama Produk</label>
+              <input id="own-product" type="text" required placeholder="Contoh: RoboCleaner" />
+            </div>
+            <div class="form-group">
+              <label for="own-category">Kategori Karya</label>
+              <input id="own-category" type="text" placeholder="Contoh: Robotika" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="own-badge-name">Nama Lencana Stand</label>
+              <input id="own-badge-name" type="text" placeholder="Contoh: Lencana Robotika" />
+            </div>
+            <div class="form-group">
+              <label for="own-badge-icon">Ikon Lencana (Emoji)</label>
+              <input id="own-badge-icon" type="text" value="🤖" maxlength="8" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="own-desc">Deskripsi Singkat Produk</label>
+            <textarea id="own-desc" placeholder="Jelaskan secara singkat keunggulan produk mahasiswa..."></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%;">
+            Simpan Akun Pemilik &amp; Buat Stand
+          </button>
+        </form>
+      </section>
+
+      <!-- Daftar Semua Stand & Pemilik -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">🏪 Semua Stand &amp; Pemilik Produk</h2>
+            <p class="card-subtitle">Pantau seluruh stand, lihat QR, atau hapus akun pemilik.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Stand &amp; Produk</th>
+                <th>Akun Pemilik</th>
+                <th>Statistik Live</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="admin-stands-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Tabs untuk Pengunjung & Semua Ulasan -->
+    <section class="card">
+      <div class="tabs">
+        <button type="button" class="tab-btn active" id="tab-visitors" onclick="switchAdminTab('visitors')">
+          👥 Daftar Pengunjung
+        </button>
+        <button type="button" class="tab-btn" id="tab-reviews" onclick="switchAdminTab('reviews')">
+          💬 Semua Ulasan Masuk
+        </button>
+      </div>
+
+      <div id="panel-visitors" class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Nama</th>
+              <th>NIM</th>
+              <th>Fakultas / Prodi</th>
+              <th>Lencana Terkumpul</th>
+              <th>Terdaftar</th>
+            </tr>
+          </thead>
+          <tbody id="admin-visitors-tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="panel-reviews" class="table-wrap hidden">
+        <table>
+          <thead>
+            <tr>
+              <th>Stand / Produk</th>
+              <th>Pengunjung</th>
+              <th>Rating</th>
+              <th>Kritik &amp; Saran</th>
+              <th>Waktu</th>
+            </tr>
+          </thead>
+          <tbody id="admin-reviews-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal QR Preview -->
+  <div class="modal-backdrop" id="qr-modal" onclick="if(event.target === this) closeQrModal()">
+    <div class="modal-card">
+      <h3 id="modal-qr-title" style="margin: 0 0 12px;">QR Stand</h3>
+      <div id="modal-qr-svg" style="display: flex; justify-content: center; margin-bottom: 14px;"></div>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeQrModal()">Tutup</button>
+    </div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    function switchAdminTab(tab) {
+      const isVisitors = tab === "visitors";
+      document.getElementById("tab-visitors").classList.toggle("active", isVisitors);
+      document.getElementById("tab-reviews").classList.toggle("active", !isVisitors);
+      document.getElementById("panel-visitors").classList.toggle("hidden", !isVisitors);
+      document.getElementById("panel-reviews").classList.toggle("hidden", isVisitors);
+    }
+
+    async function previewStandQr(standCode, productName) {
+      const origin = encodeURIComponent(window.location.origin);
+      const res = await fetch(
+        `/api/admin/stand-qr?code=${encodeURIComponent(standCode)}&base_url=${origin}`,
+        { credentials: "same-origin" }
+      );
+      if (!res.ok) {
+        showToast("Gagal memuat QR stand.", "error");
+        return;
+      }
+      document.getElementById("modal-qr-title").textContent = `${standCode} — ${productName}`;
+      document.getElementById("modal-qr-svg").innerHTML = await res.text();
+      document.getElementById("qr-modal").classList.add("open");
+    }
+
+    function closeQrModal() {
+      document.getElementById("qr-modal").classList.remove("open");
+    }
+
+    async function deleteOwner(ownerId, standCode) {
+      if (!confirm(`Hapus akun pemilik untuk stand ${standCode} beserta seluruh datanya?`)) return;
+      try {
+        const res = await apiFetch(`/api/admin/owners/${ownerId}`, { method: "DELETE" });
+        showToast(res.message, "success");
+        await loadAdminOverview();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function forceRefreshRanking() {
+      try {
+        const snapshot = await apiFetch("/api/admin/ranking/refresh", {
+          method: "POST",
+          body: "{}",
+        });
+        showToast(snapshot.message, "success");
+        renderLeaderboardWidget("leaderboard-card", snapshot, loadLeaderboard);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    async function loadAdminOverview() {
+      const data = await apiFetch("/api/admin/overview");
+      const s = data.summary;
+      document.getElementById("kpi-stands").textContent = s.total_stands;
+      document.getElementById("kpi-visitors").textContent = s.total_visitors;
+      document.getElementById("kpi-reviews").textContent = s.total_reviews;
+      document.getElementById("kpi-avg").textContent = Number(s.avg_overall_rating).toFixed(2);
+
+      const standsBody = document.getElementById("admin-stands-tbody");
+      standsBody.innerHTML = data.stands.length
+        ? data.stands
+            .map(
+              (st) => `
+            <tr>
+              <td>
+                <strong>${escapeHtml(st.badge_icon)} ${escapeHtml(st.product_name)}</strong>
+                <div class="muted">${escapeHtml(st.stand_code)} • ${escapeHtml(st.category)}</div>
+              </td>
+              <td>
+                <div>${escapeHtml(st.owner_name)}</div>
+                <div class="muted">@${escapeHtml(st.owner_username)}</div>
+              </td>
+              <td>
+                <strong>${Number(st.avg_rating).toFixed(2)} ★</strong>
+                <div class="muted">${st.review_count} ulasan</div>
+              </td>
+              <td>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="previewStandQr('${escapeHtml(st.stand_code)}', '${escapeHtml(st.product_name)}')">QR</button>
+                  <button type="button" class="btn btn-danger btn-sm" onclick="deleteOwner(${st.owner_id}, '${escapeHtml(st.stand_code)}')">Hapus</button>
+                </div>
+              </td>
+            </tr>
+          `
+            )
+            .join("")
+        : `<tr><td colspan="4" class="muted">Belum ada stand terdaftar.</td></tr>`;
+
+      const visitorsBody = document.getElementById("admin-visitors-tbody");
+      visitorsBody.innerHTML = data.visitors.length
+        ? data.visitors
+            .map(
+              (v) => `
+            <tr>
+              <td><strong>${escapeHtml(v.nama)}</strong></td>
+              <td>${escapeHtml(v.nim)}</td>
+              <td>${escapeHtml(v.fakultas)} / ${escapeHtml(v.prodi)}</td>
+              <td><span class="pill success">${v.badge_count} Lencana</span></td>
+              <td class="muted">${escapeHtml(formatDateTime(v.created_at))}</td>
+            </tr>
+          `
+            )
+            .join("")
+        : `<tr><td colspan="5" class="muted">Belum ada pengunjung terdaftar.</td></tr>`;
+
+      const reviewsBody = document.getElementById("admin-reviews-tbody");
+      reviewsBody.innerHTML = data.reviews.length
+        ? data.reviews
+            .map(
+              (r) => `
+            <tr>
+              <td>
+                <strong>${escapeHtml(r.product_name)}</strong>
+                <div class="muted">${escapeHtml(r.stand_code)}</div>
+              </td>
+              <td>
+                <div>${escapeHtml(r.visitor_name)} (${escapeHtml(r.visitor_nim)})</div>
+                <div class="muted">${escapeHtml(r.visitor_fakultas)} / ${escapeHtml(r.visitor_prodi)}</div>
+              </td>
+              <td><span class="stars-text">${renderStarsText(r.rating)}</span> (${r.rating})</td>
+              <td>${escapeHtml(r.comment)}</td>
+              <td class="muted">${escapeHtml(formatDateTime(r.created_at))}</td>
+            </tr>
+          `
+            )
+            .join("")
+        : `<tr><td colspan="5" class="muted">Belum ada ulasan masuk.</td></tr>`;
+    }
+
+    async function loadLeaderboard() {
+      const snapshot = await apiFetch("/api/ranking");
+      renderLeaderboardWidget("leaderboard-card", snapshot, loadLeaderboard);
+    }
+
+    document.getElementById("form-add-owner").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        username: document.getElementById("own-username").value.trim(),
+        password: document.getElementById("own-password").value,
+        nama: document.getElementById("own-nama").value.trim(),
+        stand_code: document.getElementById("own-stand").value.trim().toUpperCase(),
+        product_name: document.getElementById("own-product").value.trim(),
+        category: document.getElementById("own-category").value.trim(),
+        badge_name: document.getElementById("own-badge-name").value.trim(),
+        badge_icon: document.getElementById("own-badge-icon").value.trim() || "🏆",
+        description: document.getElementById("own-desc").value.trim(),
+      };
+      try {
+        const res = await apiFetch("/api/admin/owners", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        showToast(res.message, "success");
+        e.target.reset();
+        document.getElementById("own-badge-icon").value = "🤖";
+        await loadAdminOverview();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    (async () => {
+      const user = await requireSession("admin");
+      if (!user) return;
+      document.getElementById("admin-identity").textContent = `${user.nama} (@${user.username})`;
+      await Promise.all([loadAdminOverview(), loadLeaderboard()]);
+    })();
+  </script>
+</body>
+</html>

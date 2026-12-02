@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ExpoQuest — Pameran Karya Mahasiswa</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="auth-shell">
+    <div class="hero-banner">
+      <div class="brand-logo" style="margin: 0 auto; width: 52px; height: 52px; font-size: 1.6rem;">🎮</div>
+      <h1>ExpoQuest Pameran Karya</h1>
+      <p>Kunjungi stand karya mahasiswa, scan barcode, beri penilaian, dan kumpulkan lencana!</p>
+    </div>
+
+    <div class="card">
+      <div class="tabs">
+        <button type="button" class="tab-btn active" id="tab-register" onclick="switchAuthTab('register')">
+          Pengunjung (Tanpa Password)
+        </button>
+        <button type="button" class="tab-btn" id="tab-login" onclick="switchAuthTab('login')">
+          Login Pemilik / Admin
+        </button>
+      </div>
+
+      <!-- Passwordless Visitor Entry Form -->
+      <form id="form-register">
+        <p class="muted" style="margin: 0 0 12px;">
+          Isi data diri Anda sekali saja (tanpa perlu buat password). Jika sudah pernah masuk sebelumnya, isi <strong>NIM &amp; Nama</strong> yang sama untuk melanjutkan koleksi lencana Anda.
+        </p>
+        <div class="form-group">
+          <label for="reg-nama">Nama Lengkap</label>
+          <input id="reg-nama" type="text" required placeholder="Contoh: Siti Rahmawati" />
+        </div>
+        <div class="form-group">
+          <label for="reg-nim">NIM</label>
+          <input id="reg-nim" type="text" required placeholder="Contoh: 2210511045" />
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="reg-fakultas">Fakultas</label>
+            <input id="reg-fakultas" type="text" required placeholder="Contoh: Ilmu Komputer" />
+          </div>
+          <div class="form-group">
+            <label for="reg-prodi">Program Studi (Prodi)</label>
+            <input id="reg-prodi" type="text" required placeholder="Contoh: Informatika" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">
+          Masuk &amp; Mulai Jelajah Stand
+        </button>
+      </form>
+
+      <!-- Login Form (Owner / Super Admin) -->
+      <form id="form-login" class="hidden">
+        <div class="form-group">
+          <label for="login-username">Username (Pemilik Produk / Super Admin)</label>
+          <input id="login-username" type="text" required placeholder="Masukkan username" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" required placeholder="Masukkan password" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">
+          Masuk ke Dashboard
+        </button>
+
+        <div class="demo-box">
+          <strong>Akun Demo Pemilik &amp; Admin:</strong>
+          <div class="muted">Klik untuk mengisi form login dengan cepat:</div>
+          <div class="demo-actions">
+            <button type="button" class="btn btn-secondary btn-sm" onclick="fillDemo('admin', 'admin123')">
+              Super Admin (admin)
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="fillDemo('owner1', 'owner123')">
+              Pemilik Stand 1 (owner1)
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="fillDemo('owner2', 'owner123')">
+              Pemilik Stand 2 (owner2)
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const nextPath = params.get("next");
+
+    function switchAuthTab(tab) {
+      const regForm = document.getElementById("form-register");
+      const loginForm = document.getElementById("form-login");
+      const regTab = document.getElementById("tab-register");
+      const loginTab = document.getElementById("tab-login");
+
+      if (tab === "register") {
+        regForm.classList.remove("hidden");
+        loginForm.classList.add("hidden");
+        regTab.classList.add("active");
+        loginTab.classList.remove("active");
+      } else {
+        regForm.classList.add("hidden");
+        loginForm.classList.remove("hidden");
+        regTab.classList.remove("active");
+        loginTab.classList.add("active");
+      }
+    }
+
+    function fillDemo(username, password) {
+      switchAuthTab("login");
+      document.getElementById("login-username").value = username;
+      document.getElementById("login-password").value = password;
+    }
+
+    function navigateAfterAuth(user) {
+      if (nextPath && nextPath.startsWith("/") && user.role === "visitor") {
+        window.location.href = nextPath;
+        return;
+      }
+      redirectByRole(user.role);
+    }
+
+    // Check if already logged in
+    (async () => {
+      try {
+        const { user } = await apiFetch("/api/me");
+        navigateAfterAuth(user);
+      } catch (_) {
+        // Not logged in
+      }
+    })();
+
+    document.getElementById("form-register").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        nama: document.getElementById("reg-nama").value.trim(),
+        nim: document.getElementById("reg-nim").value.trim(),
+        fakultas: document.getElementById("reg-fakultas").value.trim(),
+        prodi: document.getElementById("reg-prodi").value.trim(),
+      };
+      try {
+        const res = await apiFetch("/api/visitor/enter", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        showToast(res.message, "success");
+        navigateAfterAuth(res.user);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    document.getElementById("form-login").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        username: document.getElementById("login-username").value.trim(),
+        password: document.getElementById("login-password").value,
+      };
+      try {
+        const res = await apiFetch("/api/login", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        showToast(res.message, "success");
+        navigateAfterAuth(res.user);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+  </script>
+</body>
+</html>
