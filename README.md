@@ -107,6 +107,8 @@ docker compose --env-file .env up -d
 | `DB_NAME` | `db_expoquest` | Nama database yang dialokasikan untuk proyek |
 | `DB_USER` | `user_expoquest` | Username database |
 | `DB_PASSWORD` | `(rahasia)` | Password database (diisi di menu Environment Variables Portainer) |
+| `ADMIN_USERNAME` | `admin` | Username akun awal Super Admin pada database baru (opsional) |
+| `ADMIN_PASSWORD` | `(rahasia)` | Password akun awal Super Admin pada database baru (default `admin123`) |
 | `PAMERAN_HOST` | `0.0.0.0` | Alamat bind HTTP server di dalam container |
 | `PAMERAN_PORT` | `8080` | Port internal aplikasi Python di dalam container |
 | `APP_PORT` | `8080` | Port publik container sesuai alokasi formulir lab |
@@ -116,11 +118,11 @@ docker compose --env-file .env up -d
 
 ## Akses Demo & Skenario Pengujian
 
-### Akun Demo Bawaan
-- **Super Admin**: `admin` / `admin123` (`/admin/login`)
-- **Dosen / Pimpinan**: `dosen1` / `dosen123` (`/admin/login`)
-- **Tenan Demo**: `owner1` s.d. `owner4` / `owner123` (`/owner/login`, kode `STAND-01` s.d. `STAND-04`)
-- **Mahasiswa Pengunjung**: Daftar langsung di `/visitor/login` tanpa password.
+### Akun Awal (Database Baru / Bersih)
+Pada deployment baru, sistem hanya membuat **1 akun Super Admin** secara otomatis (tanpa data dummy tenan maupun dosen):
+- **Super Admin**: `admin` / `admin123` (atau sesuai `ADMIN_USERNAME` & `ADMIN_PASSWORD` di Environment Variables) di `/admin/login`
+- Setelah masuk sebagai Super Admin, tambahkan seluruh akun **Tenan** dan **Dosen** sekaligus melalui fitur **Import Akun Massal (.xlsx / .csv)**.
+- **Mahasiswa Pengunjung**: Daftar langsung via kamera selfie di `/visitor/login` tanpa password.
 
 ### Pemeriksaan & Verifikasi Otomatis
 ```bash

@@ -384,145 +384,19 @@ def _seed_defaults(conn: Connection[dict[str, Any]]) -> None:
     ).fetchone()
     if existing_admin is None:
         now = utc_now()
-        admin_hash, admin_salt = hash_password("admin123")
+        admin_username = (os.environ.get("ADMIN_USERNAME") or "admin").strip() or "admin"
+        admin_password = (os.environ.get("ADMIN_PASSWORD") or "admin123").strip() or "admin123"
+        admin_name = (
+            os.environ.get("ADMIN_NAME") or "Koordinator Pameran (Super Admin)"
+        ).strip() or "Koordinator Pameran (Super Admin)"
+        admin_hash, admin_salt = hash_password(admin_password)
         conn.execute(
             """
             INSERT INTO users (role, username, password_hash, password_salt, nama, nip, created_at)
-            VALUES ('admin', 'admin', %s, %s, 'Koordinator Pameran (Super Admin)', 'ADM-001', %s)
+            VALUES ('admin', %s, %s, %s, %s, 'ADM-001', %s)
             """,
-            (admin_hash, admin_salt, now),
+            (admin_username, admin_hash, admin_salt, admin_name, now),
         )
-
-        dosen_hash, dosen_salt = hash_password("dosen123")
-        conn.execute(
-            """
-            INSERT INTO users (role, username, password_hash, password_salt, nama, nip, created_at)
-            VALUES ('dosen', 'dosen1', %s, %s, 'Dr. Hendra Wijaya (Kaprodi / Dosen)', '198501012010121001', %s)
-            ON CONFLICT (username) DO NOTHING
-            """,
-            (dosen_hash, dosen_salt, now),
-        )
-
-        demo_owners = [
-            (
-                "owner1",
-                "owner123",
-                "Tim EcoVision",
-                "STAND-01",
-                "SmartTrash AI",
-                "IoT",
-                "Rina Putri, Daffa Pratama, Bagas Adi",
-                "Tempat sampah pintar berbasis kamera & sensor ultrasonik untuk pemilahan otomatis sampah organik & anorganik.",
-                "Deteksi kamera AI, Sensor kapasitas penuh, Notifikasi Telegram, Dashboard kebersihan",
-                "Maks 500 pengguna / hari",
-                "Pengelola Gedung Kampus & Mahasiswa",
-                "Zona A - Pintu Masuk",
-                1,
-                "",
-            ),
-            (
-                "owner2",
-                "owner123",
-                "Tim Studio Karya",
-                "STAND-02",
-                "Nusantara Quest",
-                "IS Capstone",
-                "Siti Aulia, Kevin Halim, Nadia Kusuma",
-                "Platform sistem informasi & game edukasi interaktif untuk pelestarian budaya daerah Indonesia.",
-                "Mode kuis adaptif, Peta budaya 34 provinsi, Leaderboard kelas, Analitik dosen",
-                "1.000 siswa bersamaan",
-                "Sekolah Menengah & Pengunjung Umum",
-                "Zona A - Tengah",
-                2,
-                "",
-            ),
-            (
-                "owner3",
-                "owner123",
-                "Tim AgroLab",
-                "STAND-03",
-                "TaniTrack IoT",
-                "IoT",
-                "Fajar Nugroho, Laila Sari",
-                "Perangkat sensor kelembaban tanah & kontrol penyiraman otomatis untuk kebun hidroponik kampus.",
-                "Sensor kelembaban & pH real-time, Pompa otomatis, Peringatan kekeringan",
-                "50 node sensor per gateway",
-                "Petani Urban & Lab Agroteknologi",
-                "Zona B - Taman Tengah",
-                3,
-                "",
-            ),
-            (
-                "owner4",
-                "owner123",
-                "Tim CampusFlow",
-                "STAND-04",
-                "CampusFlow ERP",
-                "IS Capstone",
-                "Arif Rahman, Maya Dewi, Yoga Pratama",
-                "Sistem informasi manajemen organisasi kemahasiswaan, peminjaman ruang, dan pelaporan anggaran.",
-                "Pengajuan proposal digital, Approval Dekan/Kaprodi, Pelacakan SPJ otomatis",
-                "Seluruh civitas akademika (5.000 user)",
-                "ORMAWA, Sekprodi, Kaprodi, dan Dekan",
-                "Zona B - Sayap Timur",
-                4,
-                "",
-            ),
-        ]
-
-        for (
-            username,
-            raw_pw,
-            nama,
-            stand_code,
-            product_name,
-            category,
-            members,
-            description,
-            features,
-            user_limit,
-            target_users,
-            zone,
-            route_order,
-            badge_icon,
-        ) in demo_owners:
-            pw_hash, pw_salt = hash_password(raw_pw)
-            row = conn.execute(
-                """
-                INSERT INTO users (role, username, password_hash, password_salt, nama, created_at)
-                VALUES ('owner', %s, %s, %s, %s, %s)
-                RETURNING id
-                """,
-                (username, pw_hash, pw_salt, nama, now),
-            ).fetchone()
-            assert row is not None
-            owner_id = int(row["id"])
-            conn.execute(
-                """
-                INSERT INTO products (
-                    owner_id, stand_code, product_name, category, members, description,
-                    features, user_limit, target_users, zone, route_order,
-                    badge_name, badge_icon, created_at
-                )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                """,
-                (
-                    owner_id,
-                    stand_code,
-                    product_name,
-                    category,
-                    members,
-                    description,
-                    features,
-                    user_limit,
-                    target_users,
-                    zone,
-                    route_order,
-                    f"Stand {stand_code}",
-                    badge_icon,
-                    now,
-                ),
-            )
 
 
 def get_exhibition_settings(conn: Connection[dict[str, Any]] | None = None) -> dict[str, Any]:

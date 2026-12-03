@@ -2439,7 +2439,7 @@ def run_server() -> None:
 
     server = PameranHTTPServer((HOST, PORT), PameranHandler)
     print(f"ExpoQuest Server berjalan di http://localhost:{PORT}")
-    print("Super Admin default: admin / admin123 | Dosen default: dosen1 / dosen123")
+    print("Database bersih siap dipakai (akun awal: Super Admin; tambah Tenan & Dosen lewat Admin).")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
