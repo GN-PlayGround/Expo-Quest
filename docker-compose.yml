@@ -1,10 +1,7 @@
 services:
   app:
-    # Default image mengikuti repo GitHub Nidzom1505/Game-pameran di GHCR
+    # Image hasil GitHub Actions di GHCR (tanpa instruksi build agar Portainer Agent langsung pull)
     image: ${APP_IMAGE:-ghcr.io/nidzom1505/game-pameran:latest}
-    build:
-      context: .
-      dockerfile: Dockerfile
     restart: unless-stopped
     ports:
       - "${APP_PORT:-8080}:8080"

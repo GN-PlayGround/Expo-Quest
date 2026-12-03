@@ -89,9 +89,10 @@ Pada pameran karya mahasiswa Program Studi Sistem Informasi UIN Sunan Ampel Sura
 5. Buka `http://localhost:8080`.
 
 ### Pengujian Lokal di Atas Docker (Tanpa Service Database di Compose)
-Sesuai aturan Lab SINF, `docker-compose.yml` tidak menyertakan service database. Untuk uji container lokal terhubung ke PostgreSQL host:
+Sesuai aturan Lab SINF, `docker-compose.yml` hanya menarik `image:` hasil build (tanpa blok `build:` maupun service database). Untuk uji container lokal terhubung ke PostgreSQL host:
 ```bash
-docker compose --env-file .env up --build
+docker build -t ghcr.io/nidzom1505/game-pameran:latest .
+docker compose --env-file .env up -d
 ```
 *(Pastikan pada `.env` lokal, `DB_HOST=host.docker.internal` agar container dapat menghubungi PostgreSQL di laptop Anda).*
 
