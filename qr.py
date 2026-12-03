@@ -396,6 +396,6 @@ def generate_qr_svg(text: str, module_px: int = 8, quiet_modules: int = 4) -> st
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {img_px} {img_px}" '
         f'width="{img_px}" height="{img_px}" shape-rendering="crispEdges">'
         f'<rect width="{img_px}" height="{img_px}" fill="#ffffff"/>'
-        f'<g fill="#111827">{"".join(rects)}</g>'
+        f'<g fill="#000000">{"".join(rects)}</g>'
         f'</svg>'
     )

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dashboard Tenan — ExpoQuest</title>
-  <link rel="stylesheet" href="/css/style.css?v=8" />
+  <link rel="stylesheet" href="/css/style.css?v=9" />
 </head>
 <body>
   <header class="topbar no-print">
@@ -43,8 +43,12 @@
           <div class="qr-frame" id="qr-container">
             <div class="muted">Memuat QR Code...</div>
           </div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;">
+            <code id="qr-token-text" style="padding: 5px 10px; border-radius: 8px; background: var(--surface-alt); border: 1px solid var(--border); font-size: 0.85rem; letter-spacing: 0.02em;">-</code>
+            <button type="button" class="btn btn-secondary btn-sm no-print" id="btn-copy-qr-token" onclick="copyOwnerQrToken()">Salin Kode</button>
+          </div>
           <div class="muted" id="qr-help-text" style="text-align: center;">
-            Tunjukkan QR Code dinamis ini di layar HP/laptop stand (berganti otomatis tiap 60 detik agar penilaian hanya dilakukan di lokasi pameran).
+            Bisa langsung discan via Kamera HP (otomatis mengarahkan ke halaman penilai tanpa mengunci URL) atau tombol <strong>Buka Kamera Scan</strong> / <strong>Foto QR</strong>.
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;" class="no-print">
             <button type="button" class="btn btn-primary btn-sm" onclick="openQrModal()">Perbesar di Layar</button>
@@ -101,7 +105,10 @@
       <p class="muted" id="modal-stand-code" style="margin: 0 0 8px;">Kode Stand</p>
       <div id="modal-qr-badge" class="pill neutral" style="margin-bottom: 12px; font-size: 0.85rem;">QR Dinamis</div>
       <div id="modal-qr-svg" style="display: flex; justify-content: center; margin-bottom: 12px;"></div>
-      <p style="font-size: 0.9rem; margin: 0 0 16px;">Scan QR Code ini untuk memberi rating bintang (1–10) dan masukan!</p>
+      <div style="margin-bottom: 10px;">
+        <code id="modal-qr-token" style="padding: 5px 10px; border-radius: 8px; background: var(--surface-alt); border: 1px solid var(--border); font-size: 0.88rem;">-</code>
+      </div>
+      <p style="font-size: 0.9rem; margin: 0 0 16px;">Scan QR Code ini atau masukkan kode di atas untuk memberi rating bintang (1–10) dan masukan!</p>
       <div style="display: flex; gap: 8px; justify-content: center;" class="no-print">
         <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Cetak Poster</button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="closeQrModal()">Tutup</button>
@@ -117,6 +124,7 @@
       slotSeconds: 60,
       secondsRemaining: 60,
       standCode: "",
+      currentToken: "",
       refreshing: false,
       timerId: null,
     };
@@ -134,7 +142,7 @@
           modalBadgeEl.className = "pill success";
           modalBadgeEl.textContent = text;
         }
-        helpEl.textContent = "Tunjukkan QR Code dinamis ini di layar HP/laptop stand (berganti otomatis tiap 60 detik agar penilaian hanya dilakukan di lokasi pameran).";
+        helpEl.textContent = "Bisa langsung discan via Kamera HP (otomatis mengarahkan ke halaman penilai tanpa mengunci URL) atau tombol Buka Kamera Scan / Foto QR. Berganti tiap 60 detik.";
         dlEl.classList.add("hidden");
       } else {
         const text = "Mode QR Statis (Bebas Lokasi)";
@@ -144,7 +152,7 @@
           modalBadgeEl.className = "pill neutral";
           modalBadgeEl.textContent = text;
         }
-        helpEl.textContent = "Mode QR statis aktif. Anda dapat menunjukkan dari layar HP atau mencetak QR Code ini.";
+        helpEl.textContent = "Mode QR statis aktif. Bisa langsung discan lewat Kamera HP atau tombol scan di halaman penilai.";
         dlEl.classList.remove("hidden");
       }
     }
@@ -163,6 +171,12 @@
           } else {
             qrState.secondsRemaining = qrState.slotSeconds || 60;
           }
+          const headerToken = (qrRes.headers.get("X-QR-Token") || "").trim() || standCode;
+          qrState.currentToken = headerToken;
+          document.getElementById("qr-token-text").textContent = headerToken;
+          const modalTokenEl = document.getElementById("modal-qr-token");
+          if (modalTokenEl) modalTokenEl.textContent = headerToken;
+
           const subLabel = qrState.requireDynamic
             ? `<strong>Kode Stand: ${escapeHtml(standCode)}</strong> <span class="muted">(QR berubah otomatis)</span>`
             : `<strong>Kode: ${escapeHtml(standCode)}</strong>`;
@@ -197,12 +211,38 @@
 
     function openQrModal() {
       document.getElementById("modal-qr-svg").innerHTML = cachedQrSvg;
+      const modalTokenEl = document.getElementById("modal-qr-token");
+      if (modalTokenEl && qrState.currentToken) {
+        modalTokenEl.textContent = qrState.currentToken;
+      }
       updateQrCountdownUi();
       document.getElementById("qr-modal").classList.add("open");
     }
 
     function closeQrModal() {
       document.getElementById("qr-modal").classList.remove("open");
+    }
+
+    async function copyOwnerQrToken() {
+      const token = qrState.currentToken || qrState.standCode;
+      if (!token) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(token);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = token;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+        }
+        showToast(`Kode QR disalin: ${token}`, "success");
+      } catch (_) {
+        showToast(`Salin manual kode: ${token}`, "info");
+      }
     }
 
     let ownerReviewState = { page: 1, pageSize: 8, query: "" };

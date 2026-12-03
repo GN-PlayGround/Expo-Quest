@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ExpoQuest</title>
-  <link rel="stylesheet" href="/css/style.css?v=8" />
+  <link rel="stylesheet" href="/css/style.css?v=9" />
 </head>
 <body>
   <header class="topbar">
@@ -45,7 +45,9 @@
               <svg class="inline-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
               Buka Kamera Scan
             </button>
+            <button type="button" class="btn btn-secondary" id="btn-photo-scan">Foto QR</button>
             <button type="button" class="btn btn-secondary hidden" id="btn-stop-scan">Tutup Kamera</button>
+            <input type="file" id="input-qr-photo" accept="image/*" capture="environment" class="hidden" />
           </div>
           <video id="scanner-video" class="scanner-video hidden" playsinline muted></video>
           <p id="scanner-status" class="muted" style="margin: 8px 0 0;">
@@ -59,13 +61,14 @@
         </form>
 
         <div id="stand-review-box" class="hidden" style="border-top: 1px solid var(--border); padding-top: 16px;">
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+          <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
             <div>
               <span class="pill" id="stand-code-pill">STAND-01</span>
               <span class="pill neutral" id="stand-cat-pill">IoT</span>
               <h3 id="stand-product-name" style="margin: 6px 0 2px;">Nama Produk</h3>
               <div class="muted" id="stand-meta">Oleh Tim • Zona</div>
             </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-switch-stand">Scan Stand Lain</button>
           </div>
 
           <div class="profile-kv" id="stand-full-profile"></div>
@@ -74,6 +77,9 @@
             <strong style="color: #047857;">Anda sudah menilai tenan ini</strong>
             <div id="already-reviewed-detail" class="muted" style="margin-top: 4px; color: #065f46;"></div>
             <div id="already-reviewed-sentiment" style="margin-top: 6px;"></div>
+            <div style="margin-top: 12px;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-scan-next">Scan Tenan Berikutnya</button>
+            </div>
           </div>
 
           <form id="form-submit-review">
@@ -153,7 +159,7 @@
   </main>
 
   <script src="/js/common.js?v=10"></script>
-  <script src="/js/qr-scanner.js?v=4"></script>
+  <script src="/js/qr-scanner.js?v=6"></script>
   <script>
     let currentStandCode = null;
     let currentScanPass = null;
@@ -208,7 +214,7 @@
       },
     });
 
-    document.getElementById("btn-start-scan").addEventListener("click", async () => {
+    async function startScannerCamera() {
       document.getElementById("btn-start-scan").classList.add("hidden");
       document.getElementById("btn-stop-scan").classList.remove("hidden");
       await scanner.start();
@@ -216,6 +222,50 @@
         document.getElementById("btn-stop-scan").classList.add("hidden");
         document.getElementById("btn-start-scan").classList.remove("hidden");
       }
+    }
+
+    function startNextStandScan() {
+      scanner.stop();
+      document.getElementById("btn-stop-scan").classList.add("hidden");
+      document.getElementById("btn-start-scan").classList.remove("hidden");
+      currentStandCode = null;
+      currentScanPass = null;
+      currentRawToken = null;
+      document.getElementById("stand-review-box").classList.add("hidden");
+      document.getElementById("input-stand-code").value = "";
+      document.getElementById("review-comment").value = "";
+      setRatingStars(0);
+      const scanCard = document.getElementById("scan-card");
+      if (scanCard) {
+        scanCard.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        startScannerCamera();
+      } else {
+        document.getElementById("input-stand-code").focus();
+      }
+    }
+
+    if (!NativeQrScanner.isSupported()) {
+      document.getElementById("scanner-status").textContent =
+        "Klik Buka Kamera Scan atau Foto QR di atas untuk scan QR Code di layar tenan (tanpa pindah halaman), atau tempel kode QR di bawah:";
+    }
+
+    document.getElementById("btn-start-scan").addEventListener("click", startScannerCamera);
+    document.getElementById("btn-switch-stand").addEventListener("click", startNextStandScan);
+    document.getElementById("btn-scan-next").addEventListener("click", startNextStandScan);
+
+    document.getElementById("btn-photo-scan").addEventListener("click", () => {
+      document.getElementById("input-qr-photo").click();
+    });
+
+    document.getElementById("input-qr-photo").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      document.getElementById("btn-stop-scan").classList.add("hidden");
+      document.getElementById("btn-start-scan").classList.remove("hidden");
+      await scanner.scanFile(file);
     });
 
     document.getElementById("btn-stop-scan").addEventListener("click", () => {
@@ -229,6 +279,15 @@
       document.getElementById("input-stand-code").value = code;
       lookupStand(code);
       window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function showAlreadyReviewedState(rating, comment, posKeywords, negKeywords) {
+      document.getElementById("already-reviewed-banner").classList.remove("hidden");
+      document.getElementById("form-submit-review").classList.add("hidden");
+      document.getElementById("already-reviewed-detail").innerHTML =
+        `<div>${renderStarsText(rating)}</div><div style="margin-top:4px;">"${escapeHtml(comment)}"</div>`;
+      document.getElementById("already-reviewed-sentiment").innerHTML =
+        renderSentimentChips(posKeywords, negKeywords);
     }
 
     async function lookupStand(rawCode) {
@@ -258,12 +317,12 @@
         const alreadyBox = document.getElementById("already-reviewed-banner");
         const reviewForm = document.getElementById("form-submit-review");
         if (data.already_reviewed && data.my_review) {
-          alreadyBox.classList.remove("hidden");
-          reviewForm.classList.add("hidden");
-          document.getElementById("already-reviewed-detail").innerHTML =
-            `<div>${renderStarsText(data.my_review.rating)}</div><div style="margin-top:4px;">"${escapeHtml(data.my_review.comment)}"</div>`;
-          document.getElementById("already-reviewed-sentiment").innerHTML =
-            renderSentimentChips(data.my_review.pos_keywords, data.my_review.neg_keywords);
+          showAlreadyReviewedState(
+            data.my_review.rating,
+            data.my_review.comment,
+            data.my_review.pos_keywords,
+            data.my_review.neg_keywords
+          );
         } else {
           alreadyBox.classList.add("hidden");
           reviewForm.classList.remove("hidden");
@@ -309,7 +368,15 @@
             showToast(`Lencana Terbuka: ${b.name} (+${b.points} pts)!`, "success");
           });
         }
-        await Promise.all([loadDashboard(), lookupStand(currentRawToken || currentStandCode)]);
+        const sent = res.sentiment || {};
+        showAlreadyReviewedState(
+          selectedRating,
+          comment,
+          sent.pos_keywords || [],
+          sent.neg_keywords || []
+        );
+        document.getElementById("input-stand-code").value = "";
+        await loadDashboard();
       } catch (err) {
         showToast(err.message, "error");
       } finally {
@@ -550,9 +617,20 @@
       await loadDashboard();
 
       const params = new URLSearchParams(window.location.search);
-      const scannedCode = params.get("code");
+      let scannedCode = params.get("code");
       if (scannedCode) {
-        document.getElementById("input-stand-code").value = scannedCode;
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState({}, "", "/visitor.html");
+        }
+      } else {
+        try {
+          const pending = await apiFetch("/api/visitor/pending-scan");
+          if (pending && pending.code) {
+            scannedCode = pending.code;
+          }
+        } catch (_) {}
+      }
+      if (scannedCode) {
         await lookupStand(scannedCode);
       }
     })();

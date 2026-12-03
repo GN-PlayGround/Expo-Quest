@@ -20,7 +20,7 @@ from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from openpyxl import Workbook, load_workbook
 
@@ -45,12 +45,23 @@ from db import (
 from qr import generate_qr_svg
 from ranking import analyze_sentiment_keywords, compute_local_ranking
 
+try:
+    from PIL import Image, ImageOps
+    from pyzbar.pyzbar import decode as _pyzbar_decode
+    _QR_DECODE_AVAILABLE = True
+except Exception:
+    Image = None  # type: ignore[assignment]
+    ImageOps = None  # type: ignore[assignment]
+    _pyzbar_decode = None  # type: ignore[assignment]
+    _QR_DECODE_AVAILABLE = False
+
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 AVATAR_DIR = BASE_DIR / "uploads" / "avatars"
 AVATAR_DIR.mkdir(parents=True, exist_ok=True)
 
 SESSION_COOKIE = "pameran_session"
+PENDING_SCAN_COOKIE = "pameran_pending_scan"
 SESSION_TTL_HOURS = 24 * 7
 HOST = os.environ.get("PAMERAN_HOST", "0.0.0.0")
 PORT = int(os.environ.get("PAMERAN_PORT", "8080"))
@@ -60,7 +71,7 @@ _AVATAR_DATA_RE = re.compile(r"^data:image/(png|jpeg|jpg|webp);base64,([A-Za-z0-
 _TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 QR_SLOT_SECONDS = 60
-QR_VALID_PAST_SLOTS = 2
+QR_VALID_PAST_SLOTS = 0
 SCAN_PASS_TTL_SECONDS = 600
 
 
@@ -89,6 +100,11 @@ def parse_and_verify_qr_input(
     cleaned = raw_code.strip()
     if "code=" in cleaned.lower():
         cleaned = parse_qs(urlparse(cleaned).query).get("code", [""])[0].strip()
+    elif "/s/" in cleaned.lower():
+        parsed_path = urlparse(cleaned).path or cleaned
+        idx = parsed_path.lower().find("/s/")
+        if idx >= 0:
+            cleaned = unquote(parsed_path[idx + 3 :]).strip().strip("/")
     cleaned = cleaned.upper()
     if not cleaned:
         return "", False, "Kode barcode stand wajib diisi."
@@ -108,12 +124,12 @@ def parse_and_verify_qr_input(
         if not hmac.compare_digest(sig, expected_sig):
             return stand_code, False, "Token QR Code tidak valid."
 
-        if (current_slot - QR_VALID_PAST_SLOTS) <= slot <= (current_slot + 1):
+        if (current_slot - QR_VALID_PAST_SLOTS) <= slot <= current_slot:
             return stand_code, True, None
         return (
             stand_code,
             False,
-            "QR Code sudah kedaluwarsa (>2 menit). Silakan scan ulang QR terbaru dari layar HP tenan.",
+            "QR Code sudah kedaluwarsa. Silakan scan ulang QR terbaru dari layar HP tenan.",
         )
 
     if require_dynamic:
@@ -728,7 +744,7 @@ class PameranHandler(BaseHTTPRequestHandler):
             return None
         return data
 
-    def _get_session_token(self) -> str | None:
+    def _get_cookie_value(self, name: str) -> str | None:
         raw_cookie = self.headers.get("Cookie")
         if not raw_cookie:
             return None
@@ -737,8 +753,11 @@ class PameranHandler(BaseHTTPRequestHandler):
             jar.load(raw_cookie)
         except cookies.CookieError:
             return None
-        morsel = jar.get(SESSION_COOKIE)
+        morsel = jar.get(name)
         return morsel.value if morsel else None
+
+    def _get_session_token(self) -> str | None:
+        return self._get_cookie_value(SESSION_COOKIE)
 
     def _current_user(self) -> dict[str, Any] | None:
         token = self._get_session_token()
@@ -873,6 +892,18 @@ class PameranHandler(BaseHTTPRequestHandler):
                 self._handle_visitor_stand_lookup(user, code)
             return
 
+        if path == "/api/visitor/pending-scan":
+            user = self._require_role("visitor")
+            if user:
+                raw_pending = self._get_cookie_value(PENDING_SCAN_COOKIE)
+                pending_code = unquote(raw_pending).strip() if raw_pending else None
+                clear_pending = (
+                    "Set-Cookie",
+                    f"{PENDING_SCAN_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0",
+                )
+                self._send_json(200, {"code": pending_code or None}, extra_headers=[clear_pending])
+            return
+
         if path == "/api/owner/dashboard":
             user = self._require_role("owner")
             if user and self._require_open_schedule():
@@ -937,6 +968,19 @@ class PameranHandler(BaseHTTPRequestHandler):
                 self._handle_stand_qr_svg(stand_code, base_url, download=False)
             return
 
+        if path.startswith("/s/"):
+            code_token = unquote(path[3:]).strip().strip("/")
+            self.send_response(302)
+            self.send_header("Location", "/visitor.html")
+            self.send_header("Cache-Control", "no-store")
+            if code_token:
+                self.send_header(
+                    "Set-Cookie",
+                    f"{PENDING_SCAN_COOKIE}={quote(code_token, safe='.')}; Path=/; HttpOnly; SameSite=Lax; Max-Age=180",
+                )
+            self.end_headers()
+            return
+
         if path.startswith("/api/"):
             self._send_json(404, {"error": "Endpoint API tidak ditemukan."})
             return
@@ -987,6 +1031,12 @@ class PameranHandler(BaseHTTPRequestHandler):
             user = self._require_role("visitor")
             if user and self._require_open_schedule():
                 self._handle_visitor_review(user)
+            return
+
+        if path == "/api/visitor/decode-qr":
+            user = self._require_role("visitor")
+            if user:
+                self._handle_visitor_decode_qr()
             return
 
         if path == "/api/admin/owners":
@@ -1464,7 +1514,7 @@ class PameranHandler(BaseHTTPRequestHandler):
                 (product["id"], user["id"]),
             ).fetchone()
 
-        if existing is None and not qr_valid:
+        if not qr_valid:
             self._send_json(403, {"error": qr_err or "QR Code tidak valid atau sudah kedaluwarsa."})
             return
 
@@ -1582,6 +1632,59 @@ class PameranHandler(BaseHTTPRequestHandler):
                 "total_points": total_points,
             },
         )
+
+    def _handle_visitor_decode_qr(self) -> None:
+        if not _QR_DECODE_AVAILABLE or Image is None or ImageOps is None or _pyzbar_decode is None:
+            self._send_json(
+                501,
+                {
+                    "available": False,
+                    "code": None,
+                    "error": "Decoder QR server belum tersedia di environment ini.",
+                },
+            )
+            return
+
+        data = self._read_json_body(max_bytes=4_000_000)
+        if data is None:
+            return
+        image_data = str(data.get("image_data", "")).strip()
+        m = _AVATAR_DATA_RE.match(image_data)
+        if not m:
+            self._send_json(400, {"available": True, "code": None, "error": "Format gambar tidak valid."})
+            return
+
+        try:
+            raw_bytes = base64.b64decode(m.group(2), validate=True)
+        except Exception:
+            self._send_json(400, {"available": True, "code": None, "error": "Data gambar rusak."})
+            return
+
+        if len(raw_bytes) > 3 * 1024 * 1024:
+            self._send_json(400, {"available": True, "code": None, "error": "Ukuran gambar terlalu besar."})
+            return
+
+        try:
+            with Image.open(io.BytesIO(raw_bytes)) as img:
+                gray = ImageOps.exif_transpose(img).convert("L")
+                results = _pyzbar_decode(gray)
+                if not results:
+                    results = _pyzbar_decode(ImageOps.autocontrast(gray))
+        except Exception:
+            self._send_json(400, {"available": True, "code": None, "error": "Gagal memproses gambar QR."})
+            return
+
+        decoded_val = ""
+        for item in results or []:
+            try:
+                text = item.data.decode("utf-8", errors="ignore").strip()
+            except Exception:
+                text = ""
+            if text:
+                decoded_val = text
+                break
+
+        self._send_json(200, {"available": True, "code": decoded_val or None})
 
     # ---------------- Owner (Tenant) Handlers ----------------
 
@@ -1722,18 +1825,19 @@ class PameranHandler(BaseHTTPRequestHandler):
             code_param = stand_code
 
         if base_url:
-            qr_payload = f"{base_url.rstrip('/')}/visitor.html?code={code_param}"
+            qr_payload = f"{base_url.rstrip('/')}/s/{code_param}"
         else:
             host = self.headers.get("Host") or f"localhost:{PORT}"
-            qr_payload = f"http://{host}/visitor.html?code={code_param}"
+            qr_payload = f"http://{host}/s/{code_param}"
 
-        if len(qr_payload.encode("utf-8")) > 104:
+        if len(qr_payload.encode("utf-8")) > 106:
             qr_payload = code_param
 
         svg = generate_qr_svg(qr_payload, module_px=8, quiet_modules=4)
         headers: list[tuple[str, str]] = [
             ("Cache-Control", "no-store"),
             ("X-QR-Seconds-Remaining", str(seconds_remaining)),
+            ("X-QR-Token", code_param),
         ]
         if download:
             headers.append(("Content-Disposition", f'attachment; filename="qr-{stand_code}.svg"'))
