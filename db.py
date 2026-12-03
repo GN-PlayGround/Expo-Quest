@@ -379,16 +379,18 @@ def _seed_defaults(conn: Connection[dict[str, Any]]) -> None:
         (secrets.token_hex(24),),
     )
 
+    env_user = (os.environ.get("ADMIN_USERNAME") or "").strip()
+    env_pass = (os.environ.get("ADMIN_PASSWORD") or "").strip()
+    env_name = (os.environ.get("ADMIN_NAME") or "").strip()
+
     existing_admin = conn.execute(
-        "SELECT id FROM users WHERE role = 'admin' LIMIT 1"
+        "SELECT id, username, password_hash, password_salt, nama FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1"
     ).fetchone()
     if existing_admin is None:
         now = utc_now()
-        admin_username = (os.environ.get("ADMIN_USERNAME") or "admin").strip() or "admin"
-        admin_password = (os.environ.get("ADMIN_PASSWORD") or "admin123").strip() or "admin123"
-        admin_name = (
-            os.environ.get("ADMIN_NAME") or "Koordinator Pameran (Super Admin)"
-        ).strip() or "Koordinator Pameran (Super Admin)"
+        admin_username = env_user or "admin"
+        admin_password = env_pass or "admin123"
+        admin_name = env_name or "Koordinator Pameran (Super Admin)"
         admin_hash, admin_salt = hash_password(admin_password)
         conn.execute(
             """
@@ -397,6 +399,30 @@ def _seed_defaults(conn: Connection[dict[str, Any]]) -> None:
             """,
             (admin_username, admin_hash, admin_salt, admin_name, now),
         )
+    else:
+        if env_user and env_user != existing_admin["username"]:
+            conflict = conn.execute(
+                "SELECT 1 FROM users WHERE LOWER(username) = LOWER(%s) AND id <> %s LIMIT 1",
+                (env_user, existing_admin["id"]),
+            ).fetchone()
+            if conflict is None:
+                conn.execute(
+                    "UPDATE users SET username = %s WHERE id = %s",
+                    (env_user, existing_admin["id"]),
+                )
+        if env_pass and not verify_password(
+            env_pass, existing_admin["password_hash"], existing_admin["password_salt"]
+        ):
+            new_hash, new_salt = hash_password(env_pass)
+            conn.execute(
+                "UPDATE users SET password_hash = %s, password_salt = %s WHERE id = %s",
+                (new_hash, new_salt, existing_admin["id"]),
+            )
+        if env_name and env_name != existing_admin["nama"]:
+            conn.execute(
+                "UPDATE users SET nama = %s WHERE id = %s",
+                (env_name, existing_admin["id"]),
+            )
 
 
 def get_exhibition_settings(conn: Connection[dict[str, Any]] | None = None) -> dict[str, Any]:
