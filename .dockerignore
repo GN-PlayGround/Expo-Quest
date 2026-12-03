@@ -1,0 +1,14 @@
+.git
+.github
+.env
+.env.*
+!.env.example
+__pycache__
+*.pyc
+*.pyo
+*.db
+.venv
+venv
+uploads/avatars/*
+README.md
+LICENSE

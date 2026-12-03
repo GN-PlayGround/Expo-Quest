@@ -1,0 +1,15 @@
+# Environment secrets & database locals (JANGAN PERNAH DI-COMMIT)
+.env
+.env.local
+
+# Local artifacts & databases
+*.db
+*.sqlite
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Runtime uploads
+uploads/avatars/*
+!uploads/avatars/.gitkeep

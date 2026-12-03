@@ -3,76 +3,74 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard Pemilik Produk — ExpoQuest</title>
-  <link rel="stylesheet" href="/css/style.css" />
+  <title>Dashboard Tenan — ExpoQuest</title>
+  <link rel="stylesheet" href="/css/style.css?v=8" />
 </head>
 <body>
   <header class="topbar no-print">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-logo">🚀</div>
+        <div class="brand-logo">EQ</div>
         <div>
-          <div>Dashboard Pemilik Produk</div>
-          <div class="muted" id="owner-identity">Memuat data stand...</div>
+          <div>Dashboard Tenan</div>
+          <div class="muted" id="owner-identity">Memuat data tenan...</div>
         </div>
       </div>
       <div class="user-pill">
         <span class="pill" id="stand-code-badge">STAND</span>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="logoutUser()">Keluar</button>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="logoutUser('/owner/login')">Keluar</button>
       </div>
     </div>
   </header>
 
   <main class="container">
     <div class="grid-2">
-      <!-- Info Stand & QR Code -->
+      <!-- Info Profil Tenan & QR Code -->
       <section class="card">
         <div class="card-header">
           <div>
             <h2 class="card-title" id="product-title">Produk Karya</h2>
             <p class="card-subtitle" id="product-category">Kategori</p>
           </div>
-          <span class="pill success" id="badge-info">🏅 Lencana</span>
         </div>
-        <p id="product-description" style="margin: 0 0 16px; font-size: 0.94rem;"></p>
+
+        <div class="profile-kv" id="tenant-profile-details"></div>
 
         <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
+          <div id="qr-dynamic-badge" class="pill neutral" style="font-size: 0.85rem;">
+            Memuat status QR Dinamis...
+          </div>
           <div class="qr-frame" id="qr-container">
             <div class="muted">Memuat QR Code...</div>
           </div>
-          <div class="muted" style="text-align: center;">
-            Pajang QR/Barcode ini di stand Anda agar pengunjung dapat melakukan scan dan memberi penilaian.
+          <div class="muted" id="qr-help-text" style="text-align: center;">
+            Tunjukkan QR Code dinamis ini di layar HP/laptop stand (berganti otomatis tiap 60 detik agar penilaian hanya dilakukan di lokasi pameran).
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;" class="no-print">
-            <button type="button" class="btn btn-primary btn-sm" onclick="openQrModal()">
-              🔍 Perbesar / Cetak Poster
-            </button>
-            <a id="btn-download-qr" class="btn btn-secondary btn-sm" href="#">
-              ⬇️ Download SVG
-            </a>
+            <button type="button" class="btn btn-primary btn-sm" onclick="openQrModal()">Perbesar di Layar</button>
+            <a id="btn-download-qr" class="btn btn-secondary btn-sm" href="#">Download SVG</a>
           </div>
         </div>
       </section>
 
-      <!-- Statistik Rating -->
+      <!-- Statistik Rating 1-10 Bintang -->
       <section class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">⭐ Statistik Penilaian Stand</h2>
-            <p class="card-subtitle">Ringkasan rating &amp; jumlah penilai secara real-time untuk stand Anda.</p>
+            <h2 class="card-title">Statistik Penilaian (Skala 1–10 Bintang)</h2>
+            <p class="card-subtitle">Ringkasan skor &amp; sebaran nilai untuk tenan Anda.</p>
           </div>
         </div>
 
         <div class="grid-2" style="margin-bottom: 18px;">
           <div class="kpi" style="box-shadow: none; background: var(--surface-alt);">
             <div class="kpi-label">Rata-rata Rating</div>
-            <div class="kpi-value" id="stat-avg-rating">0.00</div>
-            <div class="stars-text" id="stat-avg-stars">☆☆☆☆☆</div>
+            <div class="kpi-value" id="stat-avg-rating">0.00 / 10</div>
           </div>
           <div class="kpi" style="box-shadow: none; background: var(--surface-alt);">
             <div class="kpi-label">Total Pengunjung Penilai</div>
             <div class="kpi-value" id="stat-review-count">0</div>
-            <div class="muted">Ulasan masuk</div>
+            <div class="muted">Masukan diterima</div>
           </div>
         </div>
 
@@ -80,46 +78,126 @@
       </section>
     </div>
 
-    <!-- Ulasan Anonim -->
+    <!-- Ulasan Anonim + Sentimen -->
     <section class="card">
       <div class="card-header">
         <div>
-          <h2 class="card-title">💬 Kritik &amp; Saran Pengunjung (Anonim)</h2>
-          <p class="card-subtitle">
-            Identitas pemberi penilaian (Nama, NIM, Fakultas, Prodi) disembunyikan sepenuhnya untuk menjaga objektivitas.
-          </p>
+          <h2 class="card-title">Masukan Pengunjung (Anonim)</h2>
+          <p class="card-subtitle">Identitas mahasiswa disembunyikan; keyword positif &amp; negatif otomatis ditandai.</p>
         </div>
-        <span class="pill neutral">🔒 Mode Anonim Aktif</span>
+        <span class="pill neutral">Mode Anonim Aktif</span>
+      </div>
+      <div class="list-toolbar">
+        <input type="search" id="owner-reviews-search" placeholder="Cari isi komentar pengunjung..." aria-label="Cari masukan pengunjung" />
       </div>
       <div id="anonymous-reviews-list"></div>
+      <div id="owner-reviews-pagination"></div>
     </section>
-
-    <!-- Leaderboard 1-hour snapshot -->
-    <section class="card" id="leaderboard-card"></section>
   </main>
 
-  <!-- Modal Perbesar & Cetak QR -->
   <div class="modal-backdrop" id="qr-modal" onclick="if(event.target === this) closeQrModal()">
     <div class="modal-card">
       <h2 id="modal-product-name" style="margin: 0 0 4px;">Nama Produk</h2>
-      <p class="muted" id="modal-stand-code" style="margin: 0 0 14px;">Kode Stand</p>
+      <p class="muted" id="modal-stand-code" style="margin: 0 0 8px;">Kode Stand</p>
+      <div id="modal-qr-badge" class="pill neutral" style="margin-bottom: 12px; font-size: 0.85rem;">QR Dinamis</div>
       <div id="modal-qr-svg" style="display: flex; justify-content: center; margin-bottom: 12px;"></div>
-      <p style="font-size: 0.9rem; margin: 0 0 16px;">
-        Scan QR Code ini untuk memberi rating, kritik &amp; saran, serta klaim lencana stand!
-      </p>
+      <p style="font-size: 0.9rem; margin: 0 0 16px;">Scan QR Code ini untuk memberi rating bintang (1–10) dan masukan!</p>
       <div style="display: flex; gap: 8px; justify-content: center;" class="no-print">
-        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">🖨️ Cetak Poster</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Cetak Poster</button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="closeQrModal()">Tutup</button>
       </div>
     </div>
   </div>
 
-  <script src="/js/common.js"></script>
+  <script src="/js/common.js?v=10"></script>
   <script>
     let cachedQrSvg = "";
+    let qrState = {
+      requireDynamic: true,
+      slotSeconds: 60,
+      secondsRemaining: 60,
+      standCode: "",
+      refreshing: false,
+      timerId: null,
+    };
+
+    function updateQrCountdownUi() {
+      const badgeEl = document.getElementById("qr-dynamic-badge");
+      const modalBadgeEl = document.getElementById("modal-qr-badge");
+      const helpEl = document.getElementById("qr-help-text");
+      const dlEl = document.getElementById("btn-download-qr");
+      if (qrState.requireDynamic) {
+        const text = `QR Dinamis Aktif • Berganti dalam ${qrState.secondsRemaining}d`;
+        badgeEl.className = "pill success";
+        badgeEl.textContent = text;
+        if (modalBadgeEl) {
+          modalBadgeEl.className = "pill success";
+          modalBadgeEl.textContent = text;
+        }
+        helpEl.textContent = "Tunjukkan QR Code dinamis ini di layar HP/laptop stand (berganti otomatis tiap 60 detik agar penilaian hanya dilakukan di lokasi pameran).";
+        dlEl.classList.add("hidden");
+      } else {
+        const text = "Mode QR Statis (Bebas Lokasi)";
+        badgeEl.className = "pill neutral";
+        badgeEl.textContent = text;
+        if (modalBadgeEl) {
+          modalBadgeEl.className = "pill neutral";
+          modalBadgeEl.textContent = text;
+        }
+        helpEl.textContent = "Mode QR statis aktif. Anda dapat menunjukkan dari layar HP atau mencetak QR Code ini.";
+        dlEl.classList.remove("hidden");
+      }
+    }
+
+    async function refreshOwnerQr(standCode) {
+      if (!standCode || qrState.refreshing) return;
+      qrState.refreshing = true;
+      try {
+        const origin = encodeURIComponent(window.location.origin);
+        const qrRes = await fetch(`/api/owner/qr?base_url=${origin}&t=${Date.now()}`, { credentials: "same-origin" });
+        if (qrRes.ok) {
+          cachedQrSvg = await qrRes.text();
+          const headerSec = Number(qrRes.headers.get("X-QR-Seconds-Remaining"));
+          if (Number.isFinite(headerSec) && headerSec > 0) {
+            qrState.secondsRemaining = headerSec;
+          } else {
+            qrState.secondsRemaining = qrState.slotSeconds || 60;
+          }
+          const subLabel = qrState.requireDynamic
+            ? `<strong>Kode Stand: ${escapeHtml(standCode)}</strong> <span class="muted">(QR berubah otomatis)</span>`
+            : `<strong>Kode: ${escapeHtml(standCode)}</strong>`;
+          document.getElementById("qr-container").innerHTML = cachedQrSvg + subLabel;
+          if (document.getElementById("qr-modal").classList.contains("open")) {
+            document.getElementById("modal-qr-svg").innerHTML = cachedQrSvg;
+          }
+          updateQrCountdownUi();
+        }
+        document.getElementById("btn-download-qr").href = `/api/owner/qr?base_url=${origin}&download=1`;
+      } finally {
+        qrState.refreshing = false;
+      }
+    }
+
+    function startQrTicker() {
+      if (qrState.timerId) {
+        clearInterval(qrState.timerId);
+        qrState.timerId = null;
+      }
+      updateQrCountdownUi();
+      if (!qrState.requireDynamic) return;
+      qrState.timerId = setInterval(async () => {
+        if (qrState.secondsRemaining > 1) {
+          qrState.secondsRemaining -= 1;
+          updateQrCountdownUi();
+        } else {
+          await refreshOwnerQr(qrState.standCode);
+        }
+      }, 1000);
+    }
 
     function openQrModal() {
       document.getElementById("modal-qr-svg").innerHTML = cachedQrSvg;
+      updateQrCountdownUi();
       document.getElementById("qr-modal").classList.add("open");
     }
 
@@ -127,81 +205,111 @@
       document.getElementById("qr-modal").classList.remove("open");
     }
 
+    let ownerReviewState = { page: 1, pageSize: 8, query: "" };
+    let ownerSearchTimer = null;
+
+    document.getElementById("owner-reviews-search").addEventListener("input", (e) => {
+      ownerReviewState.query = e.target.value;
+      ownerReviewState.page = 1;
+      clearTimeout(ownerSearchTimer);
+      ownerSearchTimer = setTimeout(() => {
+        loadOwnerDashboard().catch((err) => showToast(err.message, "error"));
+      }, 280);
+    });
+
     async function loadOwnerDashboard() {
-      const data = await apiFetch("/api/owner/dashboard");
-      const { owner, product, stats, reviews } = data;
+      const qs = new URLSearchParams({
+        page: String(ownerReviewState.page),
+        page_size: String(ownerReviewState.pageSize),
+        q: ownerReviewState.query.trim(),
+      });
+      const data = await apiFetch(`/api/owner/dashboard?${qs.toString()}`);
+      const { owner, product, stats, reviews, reviews_pagination, qr_mode } = data;
 
       document.getElementById("owner-identity").textContent = `${owner.nama} (@${owner.username})`;
       document.getElementById("stand-code-badge").textContent = product.stand_code;
       document.getElementById("product-title").textContent = product.product_name;
-      document.getElementById("product-category").textContent = `${product.category} • Kode Stand: ${product.stand_code}`;
-      document.getElementById("product-description").textContent = product.description;
-      document.getElementById("badge-info").textContent = `${product.badge_icon} ${product.badge_name}`;
+      document.getElementById("product-category").textContent = `${product.category} • Kode: ${product.stand_code} • ${product.zone}`;
+
+      document.getElementById("tenant-profile-details").innerHTML = `
+        <div><strong>Deskripsi:</strong> ${escapeHtml(product.description)}</div>
+        ${product.members ? `<div style="margin-top:4px;"><strong>Anggota:</strong> ${escapeHtml(product.members)}</div>` : ""}
+        ${product.features ? `<div style="margin-top:4px;"><strong>Fitur Aplikasi:</strong> ${escapeHtml(product.features)}</div>` : ""}
+        ${product.user_limit ? `<div style="margin-top:4px;"><strong>Limit Pengguna:</strong> ${escapeHtml(product.user_limit)}</div>` : ""}
+        ${product.target_users ? `<div style="margin-top:4px;"><strong>Pengguna:</strong> ${escapeHtml(product.target_users)}</div>` : ""}
+      `;
 
       document.getElementById("modal-product-name").textContent = product.product_name;
       document.getElementById("modal-stand-code").textContent = `Stand ${product.stand_code} • ${product.category}`;
 
-      // Fetch QR SVG encoding current origin
-      const origin = encodeURIComponent(window.location.origin);
-      const qrRes = await fetch(`/api/owner/qr?base_url=${origin}`, { credentials: "same-origin" });
-      if (qrRes.ok) {
-        cachedQrSvg = await qrRes.text();
-        document.getElementById("qr-container").innerHTML =
-          cachedQrSvg + `<strong>Kode: ${escapeHtml(product.stand_code)}</strong>`;
-      }
-      document.getElementById("btn-download-qr").href =
-        `/api/owner/qr?base_url=${origin}&download=1`;
+      qrState.standCode = product.stand_code;
+      qrState.requireDynamic = qr_mode ? Boolean(qr_mode.require_dynamic_qr) : true;
+      qrState.slotSeconds = qr_mode && qr_mode.slot_seconds ? Number(qr_mode.slot_seconds) : 60;
+      qrState.secondsRemaining = qr_mode && qr_mode.seconds_remaining ? Number(qr_mode.seconds_remaining) : 60;
 
-      // Stats
-      document.getElementById("stat-avg-rating").textContent = Number(stats.avg_rating).toFixed(2);
-      document.getElementById("stat-avg-stars").textContent = renderStarsText(stats.avg_rating);
+      await refreshOwnerQr(product.stand_code);
+      startQrTicker();
+
+      document.getElementById("stat-avg-rating").textContent = `${Number(stats.avg_rating).toFixed(2)} / 10`;
       document.getElementById("stat-review-count").textContent = stats.review_count;
 
       const total = stats.review_count || 1;
-      const distHtml = [5, 4, 3, 2, 1]
-        .map((star) => {
-          const count = stats.distribution[String(star)] || 0;
+      document.getElementById("rating-distribution").innerHTML = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+        .map((score) => {
+          const count = stats.distribution[String(score)] || 0;
           const pct = Math.round((count / total) * 100);
           return `
             <div class="bar-row">
-              <span style="width: 44px; font-weight: 600;">${star} ★</span>
+              <span style="width: 52px; font-weight: 600;">${score} ★</span>
               <div class="bar-track"><div class="bar-fill" style="width: ${stats.review_count ? pct : 0}%;"></div></div>
-              <span style="width: 48px; text-align: right;" class="muted">${count}</span>
+              <span style="width: 40px; text-align: right;" class="muted">${count}</span>
             </div>
           `;
         })
         .join("");
-      document.getElementById("rating-distribution").innerHTML = distHtml;
 
-      // Anonymous reviews list
       const listEl = document.getElementById("anonymous-reviews-list");
+      const meta = reviews_pagination || {
+        page: 1,
+        page_size: 8,
+        total: reviews.length,
+        total_pages: 1,
+      };
+      ownerReviewState.page = meta.page;
+
       listEl.innerHTML = reviews.length
         ? reviews
-            .map(
-              (r, idx) => `
+            .map((r, idx) => {
+              const displayNum = meta.total - ((meta.page - 1) * meta.page_size + idx);
+              return `
             <div class="review-item">
               <div class="review-meta">
-                <strong>Pengunjung Anonim #${reviews.length - idx}</strong>
-                <span class="stars-text">${renderStarsText(r.rating)} (${r.rating}/5)</span>
+                <strong>Pengunjung Anonim #${Math.max(1, displayNum)}</strong>
+                <div>${renderStarsText(r.rating)}</div>
               </div>
               <div>${escapeHtml(r.comment)}</div>
+              <div style="margin-top:6px;">${renderSentimentChips(r.pos_keywords, r.neg_keywords)}</div>
               <div class="muted" style="margin-top:4px;">${escapeHtml(formatDateTime(r.created_at))}</div>
             </div>
-          `
-            )
+          `;
+            })
             .join("")
-        : `<p class="muted">Belum ada ulasan yang masuk untuk stand ini.</p>`;
-    }
+        : `<p class="muted">${ownerReviewState.query.trim() ? "Tidak ada masukan yang cocok dengan pencarian." : "Belum ada ulasan yang masuk untuk stand ini."}</p>`;
 
-    async function loadLeaderboard() {
-      const snapshot = await apiFetch("/api/ranking");
-      renderLeaderboardWidget("leaderboard-card", snapshot, loadLeaderboard);
+      renderPaginationBar("owner-reviews-pagination", meta, (nextPage) => {
+        ownerReviewState.page = nextPage;
+        loadOwnerDashboard().catch((err) => showToast(err.message, "error"));
+      });
     }
 
     (async () => {
       const user = await requireSession("owner");
       if (!user) return;
-      await Promise.all([loadOwnerDashboard(), loadLeaderboard()]);
+      try {
+        await loadOwnerDashboard();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
     })();
   </script>
 </body>

@@ -3,21 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard Pengunjung — ExpoQuest</title>
-  <link rel="stylesheet" href="/css/style.css" />
+  <title>ExpoQuest</title>
+  <link rel="stylesheet" href="/css/style.css?v=8" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
-        <div class="brand-logo">🧭</div>
+        <img id="visitor-avatar" class="avatar-img hidden" alt="Foto Mahasiswa" />
+        <div id="visitor-avatar-fallback" class="brand-logo">EQ</div>
         <div>
-          <div>ExpoQuest Pengunjung</div>
-          <div class="muted" id="visitor-identity">Memuat profil...</div>
+          <div>ExpoQuest</div>
+          <div class="muted" id="visitor-identity">Pameran Prodi SI UINSA Surabaya</div>
         </div>
       </div>
       <div class="user-pill">
-        <span class="pill success" id="badge-counter">0 / 0 Lencana Stand</span>
+        <span class="pill success" id="badge-counter">0 / 10 Lencana • 0 Poin</span>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-open-share">
+          <svg class="inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          Bagikan Kartu
+        </button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="logoutUser()">Keluar</button>
       </div>
     </div>
@@ -25,127 +30,172 @@
 
   <main class="container">
     <div class="grid-2">
-      <!-- Scan Barcode & Form Penilaian -->
-      <section class="card">
+      <!-- Scan QR & Form Penilaian 5 Bintang -->
+      <section class="card" id="scan-card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">📷 Scan Barcode Stand Produk</h2>
-            <p class="card-subtitle">Scan QR stand menggunakan kamera atau masukkan kode stand.</p>
+            <h2 class="card-title">Scan QR Code Tenan</h2>
+            <p class="card-subtitle">Scan QR dinamis di layar HP/laptop tenan menggunakan kamera, atau masukkan kode QR tenan.</p>
           </div>
         </div>
 
         <div class="scanner-box">
           <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-start-scan">Buka Kamera Scan</button>
-            <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-stop-scan">Tutup Kamera</button>
+            <button type="button" class="btn btn-primary" id="btn-start-scan">
+              <svg class="inline-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              Buka Kamera Scan
+            </button>
+            <button type="button" class="btn btn-secondary hidden" id="btn-stop-scan">Tutup Kamera</button>
           </div>
           <video id="scanner-video" class="scanner-video hidden" playsinline muted></video>
           <p id="scanner-status" class="muted" style="margin: 8px 0 0;">
-            Atau masukkan kode stand yang tertera di booth produk:
+            Atau tempel kode QR yang ditampilkan di layar pemilik stand:
           </p>
         </div>
 
-        <form id="form-lookup" style="display: flex; gap: 8px; margin-bottom: 16px;">
-          <input id="input-stand-code" type="text" placeholder="Contoh: STAND-01" required />
-          <button type="submit" class="btn btn-primary">Cari Stand</button>
+        <form id="form-lookup" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;">
+          <input id="input-stand-code" type="text" placeholder="Contoh: STAND-01 atau kode QR dinamis" style="flex: 1 1 160px;" required />
+          <button type="submit" class="btn btn-primary" style="flex-shrink: 0;">Cari Tenan</button>
         </form>
 
-        <!-- Stand Evaluation Box -->
         <div id="stand-review-box" class="hidden" style="border-top: 1px solid var(--border); padding-top: 16px;">
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
             <div>
               <span class="pill" id="stand-code-pill">STAND-01</span>
+              <span class="pill neutral" id="stand-cat-pill">IoT</span>
               <h3 id="stand-product-name" style="margin: 6px 0 2px;">Nama Produk</h3>
-              <div class="muted" id="stand-meta">Kategori • Oleh Tim</div>
-            </div>
-            <div style="text-align: center;">
-              <div id="stand-badge-icon" style="font-size: 2rem;">🏅</div>
-              <div class="muted" id="stand-badge-name" style="font-size: 0.78rem;">Lencana</div>
+              <div class="muted" id="stand-meta">Oleh Tim • Zona</div>
             </div>
           </div>
-          <p id="stand-desc" style="margin: 10px 0 14px; font-size: 0.92rem;"></p>
+
+          <div class="profile-kv" id="stand-full-profile"></div>
 
           <div id="already-reviewed-banner" class="hidden" style="background: var(--success-soft); border: 1px solid #6ee7b7; border-radius: 10px; padding: 12px;">
-            <strong style="color: #047857;">✅ Anda sudah menilai stand ini &amp; memperoleh lencananya!</strong>
+            <strong style="color: #047857;">Anda sudah menilai tenan ini</strong>
             <div id="already-reviewed-detail" class="muted" style="margin-top: 4px; color: #065f46;"></div>
+            <div id="already-reviewed-sentiment" style="margin-top: 6px;"></div>
           </div>
 
           <form id="form-submit-review">
             <div class="form-group">
-              <label>Rating Produk (1 - 5 Bintang)</label>
-              <div class="star-picker" id="star-picker">
-                <button type="button" class="star-btn" data-val="1">★</button>
-                <button type="button" class="star-btn" data-val="2">★</button>
-                <button type="button" class="star-btn" data-val="3">★</button>
-                <button type="button" class="star-btn" data-val="4">★</button>
-                <button type="button" class="star-btn" data-val="5">★</button>
-                <span class="muted" id="rating-label" style="margin-left: 8px;">Pilih bintang</span>
-              </div>
+              <label>Rating Produk (1 – 10 Bintang)</label>
+              <div class="star-rating-picker" id="star-rating-picker" role="radiogroup" aria-label="Rating bintang"></div>
+              <div class="star-rating-caption" id="star-rating-caption">Pilih 1 sampai 10 bintang</div>
             </div>
 
             <div class="form-group">
-              <label for="review-comment">Ulasan (Kritik &amp; Saran)</label>
-              <textarea id="review-comment" required minlength="3" placeholder="Tulis kritik membangun, saran fitur, atau kesan Anda terhadap karya ini..."></textarea>
+              <label for="review-comment">Masukan Produk (Kritik &amp; Saran)</label>
+              <textarea id="review-comment" required minlength="3" placeholder="Tulis hal yang bagus maupun kekurangan produk..."></textarea>
             </div>
 
-            <button type="submit" class="btn btn-success" style="width: 100%;">
-              Kirim Penilaian &amp; Klaim Lencana
+            <button type="submit" class="btn btn-success" id="btn-submit-review" style="width: 100%;">
+              Kirim Penilaian &amp; Masukan
             </button>
           </form>
         </div>
       </section>
 
-      <!-- Koleksi Lencana -->
+      <!-- Koleksi 10 Lencana -->
       <section class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">🏅 Paspor Lencana Pengunjung</h2>
-            <p class="card-subtitle">Kunjungi &amp; nilai setiap stand untuk membuka semua lencana!</p>
+            <h2 class="card-title">Koleksi 10 Lencana Tantangan</h2>
+            <p class="card-subtitle">Kumpulkan lencana dan bagikan kartu pencapaianmu!</p>
           </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="triggerShareModal()">
+            <svg class="inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            Bagikan
+          </button>
         </div>
-
-        <h4 style="margin: 0 0 10px; font-size: 0.92rem; color: var(--muted);">Lencana Pencapaian</h4>
-        <div class="badge-grid" id="milestone-badges-grid" style="margin-bottom: 18px;"></div>
-
-        <h4 style="margin: 0 0 10px; font-size: 0.92rem; color: var(--muted);">Lencana Stand Karya</h4>
-        <div class="badge-grid" id="stand-badges-grid"></div>
+        <p class="mobile-badge-hint">Ketuk ikon lencana di bawah untuk melihat detail, syarat &amp; progresnya.</p>
+        <div class="badge-grid" id="badges-grid"></div>
       </section>
     </div>
 
-    <!-- Leaderboard 1-hour snapshot -->
-    <section class="card" id="leaderboard-card"></section>
+    <!-- Rekomendasi Rute Tenan & Lencana -->
+    <section class="card" id="recommendation-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Rekomendasi Rute Tenan &amp; Target Lencana</h2>
+          <p class="card-subtitle" id="rec-time-context">Memuat rekomendasi berdasarkan waktu pameran...</p>
+        </div>
+        <span class="pill" id="visited-summary-pill">0 / 40 Tenan</span>
+      </div>
+      <div class="grid-2">
+        <div>
+          <h4 style="margin: 0 0 8px; font-size: 0.92rem; color: var(--muted);">Rute Tenan Berikutnya</h4>
+          <div id="rec-routes-list"></div>
+        </div>
+        <div>
+          <h4 style="margin: 0 0 8px; font-size: 0.92rem; color: var(--muted);">Rekomendasi Lencana &amp; Cara Mendapatkannya</h4>
+          <div id="rec-badges-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Ranking Lokal / Personalisasi (Minimal 10 Tenan) -->
+    <section class="card" id="local-ranking-card"></section>
 
     <!-- Riwayat Penilaian -->
     <section class="card">
       <div class="card-header">
         <div>
-          <h2 class="card-title">📝 Riwayat Penilaian Saya</h2>
-          <p class="card-subtitle">Daftar kritik &amp; saran yang sudah Anda kirimkan (anonim bagi pemilik produk).</p>
+          <h2 class="card-title">Riwayat Penilaian &amp; Analisis Sentimen Saya</h2>
+          <p class="card-subtitle">Identitas Anda tetap anonim di dashboard pemilik tenan.</p>
         </div>
       </div>
+      <div class="list-toolbar">
+        <input type="search" id="my-reviews-search" placeholder="Cari riwayat stand atau komentar saya..." aria-label="Cari riwayat penilaian" />
+      </div>
       <div id="my-reviews-list"></div>
+      <div id="my-reviews-pagination"></div>
     </section>
   </main>
 
-  <script src="/js/common.js"></script>
-  <script src="/js/qr-scanner.js"></script>
+  <script src="/js/common.js?v=10"></script>
+  <script src="/js/qr-scanner.js?v=4"></script>
   <script>
     let currentStandCode = null;
+    let currentScanPass = null;
+    let currentRawToken = null;
     let selectedRating = 0;
+    let cachedDashboard = null;
 
-    function setStarRating(val) {
-      selectedRating = val;
-      document.querySelectorAll("#star-picker .star-btn").forEach((btn) => {
-        const bVal = Number(btn.dataset.val);
-        btn.classList.toggle("active", bVal <= val);
-      });
-      const labels = ["", "Kurang", "Cukup", "Bagus", "Sangat Bagus", "Luar Biasa!"];
-      document.getElementById("rating-label").textContent = val ? `${val}/5 (${labels[val]})` : "Pilih bintang";
+    // Build interactive 1-10 star rating buttons
+    const starPicker = document.getElementById("star-rating-picker");
+    for (let i = 1; i <= 10; i++) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "star-rate-btn";
+      btn.dataset.val = String(i);
+      btn.setAttribute("aria-label", `${i} bintang`);
+      btn.innerHTML = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><span class="star-rate-num">${i}</span>`;
+      btn.addEventListener("click", () => setRatingStars(i));
+      starPicker.appendChild(btn);
     }
 
-    document.querySelectorAll("#star-picker .star-btn").forEach((btn) => {
-      btn.addEventListener("click", () => setStarRating(Number(btn.dataset.val)));
-    });
+    function setRatingStars(val) {
+      selectedRating = val;
+      document.querySelectorAll("#star-rating-picker .star-rate-btn").forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.dataset.val) <= val);
+      });
+      const captionEl = document.getElementById("star-rating-caption");
+      if (!val) {
+        captionEl.textContent = "Pilih 1 sampai 10 bintang";
+        return;
+      }
+      const mood =
+        val <= 3
+          ? "Perlu banyak perbaikan"
+          : val <= 6
+            ? "Cukup baik, ada catatan"
+            : val <= 8
+              ? "Karya bagus & menjanjikan"
+              : val === 9
+                ? "Sangat memuaskan"
+                : "Sempurna (10/10)";
+      captionEl.textContent = `${val} / 10 Bintang — ${mood}`;
+    }
 
     const scanner = new NativeQrScanner({
       videoEl: document.getElementById("scanner-video"),
@@ -175,6 +225,12 @@
       document.getElementById("scanner-status").textContent = "Kamera ditutup.";
     });
 
+    function selectStandFromRoute(code) {
+      document.getElementById("input-stand-code").value = code;
+      lookupStand(code);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
     async function lookupStand(rawCode) {
       const code = rawCode.trim();
       if (!code) return;
@@ -182,26 +238,36 @@
         const data = await apiFetch(`/api/visitor/stand?code=${encodeURIComponent(code)}`);
         const stand = data.stand;
         currentStandCode = stand.stand_code;
+        currentScanPass = data.scan_pass || null;
+        currentRawToken = code;
 
         document.getElementById("stand-review-box").classList.remove("hidden");
         document.getElementById("stand-code-pill").textContent = stand.stand_code;
+        document.getElementById("stand-cat-pill").textContent = stand.category;
         document.getElementById("stand-product-name").textContent = stand.product_name;
-        document.getElementById("stand-meta").textContent = `${stand.category} • Oleh ${stand.owner_name}`;
-        document.getElementById("stand-desc").textContent = stand.description;
-        document.getElementById("stand-badge-icon").textContent = stand.badge_icon;
-        document.getElementById("stand-badge-name").textContent = stand.badge_name;
+        document.getElementById("stand-meta").textContent = `Oleh ${stand.owner_name} • ${stand.zone}`;
+
+        document.getElementById("stand-full-profile").innerHTML = `
+          <div><strong>Deskripsi:</strong> ${escapeHtml(stand.description)}</div>
+          ${stand.members ? `<div style="margin-top:4px;"><strong>Anggota Tim:</strong> ${escapeHtml(stand.members)}</div>` : ""}
+          ${stand.features ? `<div style="margin-top:4px;"><strong>Fitur Aplikasi:</strong> ${escapeHtml(stand.features)}</div>` : ""}
+          ${stand.user_limit ? `<div style="margin-top:4px;"><strong>Limit Pengguna:</strong> ${escapeHtml(stand.user_limit)}</div>` : ""}
+          ${stand.target_users ? `<div style="margin-top:4px;"><strong>Pengguna Sasaran:</strong> ${escapeHtml(stand.target_users)}</div>` : ""}
+        `;
 
         const alreadyBox = document.getElementById("already-reviewed-banner");
         const reviewForm = document.getElementById("form-submit-review");
         if (data.already_reviewed && data.my_review) {
           alreadyBox.classList.remove("hidden");
           reviewForm.classList.add("hidden");
-          document.getElementById("already-reviewed-detail").textContent =
-            `Rating Anda: ${renderStarsText(data.my_review.rating)} (${data.my_review.rating}/5) — "${data.my_review.comment}"`;
+          document.getElementById("already-reviewed-detail").innerHTML =
+            `<div>${renderStarsText(data.my_review.rating)}</div><div style="margin-top:4px;">"${escapeHtml(data.my_review.comment)}"</div>`;
+          document.getElementById("already-reviewed-sentiment").innerHTML =
+            renderSentimentChips(data.my_review.pos_keywords, data.my_review.neg_keywords);
         } else {
           alreadyBox.classList.add("hidden");
           reviewForm.classList.remove("hidden");
-          setStarRating(0);
+          setRatingStars(0);
           document.getElementById("review-comment").value = "";
         }
       } catch (err) {
@@ -217,11 +283,15 @@
     document.getElementById("form-submit-review").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!currentStandCode) return;
-      if (selectedRating < 1 || selectedRating > 5) {
-        showToast("Silakan pilih rating 1 sampai 5 bintang terlebih dahulu.", "error");
+      if (selectedRating < 1 || selectedRating > 10) {
+        showToast("Silakan pilih rating 1 sampai 10 bintang terlebih dahulu.", "error");
         return;
       }
       const comment = document.getElementById("review-comment").value.trim();
+      const submitBtn = document.getElementById("btn-submit-review");
+      const origLabel = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Mengirim...";
       try {
         const res = await apiFetch("/api/visitor/review", {
           method: "POST",
@@ -229,85 +299,255 @@
             stand_code: currentStandCode,
             rating: selectedRating,
             comment,
+            scan_pass: currentScanPass,
+            qr_token: currentRawToken,
           }),
         });
         showToast(res.message, "success");
-        await Promise.all([loadDashboard(), lookupStand(currentStandCode)]);
+        if (Array.isArray(res.newly_unlocked)) {
+          res.newly_unlocked.forEach((b) => {
+            showToast(`Lencana Terbuka: ${b.name} (+${b.points} pts)!`, "success");
+          });
+        }
+        await Promise.all([loadDashboard(), lookupStand(currentRawToken || currentStandCode)]);
       } catch (err) {
         showToast(err.message, "error");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = origLabel;
       }
     });
 
+    let localRankState = { page: 1, pageSize: 10, query: "" };
+    let myReviewsState = { page: 1, pageSize: 5, query: "" };
+
+    function renderLocalRankingCard(local) {
+      const card = document.getElementById("local-ranking-card");
+      if (!local || !local.unlocked) {
+        const cur = local ? local.visited_count : 0;
+        const req = local ? local.required : 10;
+        card.innerHTML = `
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Ranking Lokal / Personalisasi Anda</h2>
+              <p class="card-subtitle">Kunjungi minimal <strong>${req} tenan</strong> untuk mengaktifkan ranking personal berdasarkan minat &amp; ulasan Anda, yang turut berkontribusi ke Ranking Global!</p>
+            </div>
+            <span class="pill warning">Progres: ${cur} / ${req} Tenan</span>
+          </div>
+        `;
+        return;
+      }
+
+      const termsHtml = (local.local_query_terms || []).length
+        ? `<div class="term-chips"><span class="muted" style="align-self:center;">Minat Kata Kunci Anda:</span>` +
+          local.local_query_terms.slice(0, 8).map((t) => `<span class="term-chip">${escapeHtml(t.term)}</span>`).join("") +
+          `</div>`
+        : "";
+
+      card.innerHTML = `
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Ranking Lokal / Personalisasi Anda</h2>
+            <p class="card-subtitle">Dihitung khusus dari ${local.visited_count} tenan yang Anda nilai dan diteruskan ke perhitungan Ranking Global.</p>
+          </div>
+          <span class="pill success">Aktif (≥10 Tenan)</span>
+        </div>
+        ${termsHtml}
+        <div class="list-toolbar">
+          <input type="search" id="local-ranking-search" value="${escapeHtml(localRankState.query)}" placeholder="Cari stand di ranking personal..." aria-label="Cari ranking personal" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Tenan</th>
+                <th>Skor Personal</th>
+                <th>Nilai Anda</th>
+                <th>Rata-rata Global</th>
+              </tr>
+            </thead>
+            <tbody id="local-ranking-tbody"></tbody>
+          </table>
+        </div>
+        <div id="local-ranking-pagination"></div>
+      `;
+
+      const renderLocalPage = () => {
+        const q = localRankState.query.trim().toLowerCase();
+        const base = local.rankings || [];
+        const filtered = q
+          ? base.filter(
+              (item) =>
+                String(item.product_name || "").toLowerCase().includes(q) ||
+                String(item.stand_code || "").toLowerCase().includes(q) ||
+                String(item.category || "").toLowerCase().includes(q)
+            )
+          : base;
+        const paged = paginateSlice(filtered, localRankState.page, localRankState.pageSize);
+        localRankState.page = paged.page;
+
+        document.getElementById("local-ranking-tbody").innerHTML = paged.items.length
+          ? paged.items
+              .map((item) => {
+                const rankClass = item.rank_pos <= 3 ? `rank-num rank-${item.rank_pos}` : "rank-num";
+                return `
+                  <tr>
+                    <td><span class="${rankClass}">${item.rank_pos}</span></td>
+                    <td>
+                      <strong>${escapeHtml(item.product_name)}</strong>
+                      <div class="muted">${escapeHtml(item.stand_code)} • ${escapeHtml(item.category)}</div>
+                    </td>
+                    <td><span class="score-badge">${Number(item.local_score).toFixed(1)} / 100</span></td>
+                    <td>${item.my_rating !== null ? `<strong>${item.my_rating} / 10</strong>` : `<span class="muted">Belum dinilai</span>`}</td>
+                    <td>${Number(item.avg_rating).toFixed(2)} / 10</td>
+                  </tr>
+                `;
+              })
+              .join("")
+          : `<tr><td colspan="5" class="muted">Tidak ada tenan yang cocok dengan pencarian.</td></tr>`;
+
+        renderPaginationBar("local-ranking-pagination", paged, (nextPage) => {
+          localRankState.page = nextPage;
+          renderLocalPage();
+        });
+      };
+
+      renderLocalPage();
+      document.getElementById("local-ranking-search").addEventListener("input", (e) => {
+        localRankState.query = e.target.value;
+        localRankState.page = 1;
+        renderLocalPage();
+      });
+    }
+
+    function triggerShareModal() {
+      if (!cachedDashboard) return;
+      openShareCardModal(
+        cachedDashboard.profile,
+        cachedDashboard.badges,
+        cachedDashboard.visited_count,
+        cachedDashboard.total_points
+      );
+    }
+
+    document.getElementById("btn-open-share").addEventListener("click", triggerShareModal);
+
     async function loadDashboard() {
       const data = await apiFetch("/api/visitor/dashboard");
+      cachedDashboard = data;
       const p = data.profile;
+      const badges = data.badges || [];
+      const unlockedCount = badges.filter((b) => b.unlocked).length;
+
+      if (p.avatar_url) {
+        const av = document.getElementById("visitor-avatar");
+        av.src = p.avatar_url;
+        av.classList.remove("hidden");
+        document.getElementById("visitor-avatar-fallback").classList.add("hidden");
+      }
+
       document.getElementById("visitor-identity").textContent =
         `${p.nama} (${p.nim}) • ${p.fakultas} / ${p.prodi}`;
       document.getElementById("badge-counter").textContent =
-        `${data.visited_count} / ${data.total_stands} Lencana Stand`;
+        `${unlockedCount} / ${badges.length} Lencana • ${data.total_points || 0} Poin`;
+      document.getElementById("visited-summary-pill").textContent =
+        `${data.visited_count} / ${data.total_stands} Tenan`;
 
-      const milestoneGrid = document.getElementById("milestone-badges-grid");
-      milestoneGrid.innerHTML = data.milestone_badges
-        .map(
-          (m) => `
-          <div class="badge-card ${m.unlocked ? "unlocked" : "locked"}">
-            <div class="badge-icon">${escapeHtml(m.icon)}</div>
-            <div class="badge-name">${escapeHtml(m.name)}</div>
-            <div class="badge-sub">${escapeHtml(m.desc)}</div>
-            <div class="badge-sub" style="margin-top:6px; font-weight:700;">
-              ${m.unlocked ? "✅ Terbuka" : `🔒 Target ${m.target} Stand`}
-            </div>
-          </div>
-        `
-        )
-        .join("");
-
-      const standGrid = document.getElementById("stand-badges-grid");
-      standGrid.innerHTML = data.stand_badges.length
-        ? data.stand_badges
+      // Recommendations
+      const rec = data.recommendations || {};
+      document.getElementById("rec-time-context").textContent = rec.time_context || "";
+      document.getElementById("rec-routes-list").innerHTML = (rec.recommended_route || []).length
+        ? rec.recommended_route
             .map(
-              (b) => `
-            <div class="badge-card ${b.unlocked ? "unlocked" : "locked"}">
-              <div class="badge-icon">${escapeHtml(b.badge_icon)}</div>
-              <div class="badge-name">${escapeHtml(b.badge_name)}</div>
-              <div class="badge-sub">${escapeHtml(b.product_name)}${b.unlocked ? ` (${escapeHtml(b.stand_code)})` : ""}</div>
-              <div class="badge-sub" style="margin-top:6px; font-weight:700;">
-                ${b.unlocked ? "✅ Didapat" : "🔒 Scan Barcode Stand"}
+              (s) => `
+              <div class="route-step">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <strong>${escapeHtml(s.product_name)} (${escapeHtml(s.stand_code)})</strong>
+                  <span class="pill neutral" style="font-size:0.72rem;">${escapeHtml(s.category)}</span>
+                </div>
+                <div class="muted" style="margin:4px 0 8px;">${escapeHtml(s.reason)}</div>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="selectStandFromRoute('${escapeHtml(s.stand_code)}')">
+                  Buka Stand Ini
+                </button>
               </div>
-            </div>
-          `
+            `
             )
             .join("")
-        : `<p class="muted">Belum ada stand yang terdaftar.</p>`;
+        : `<p class="muted">Semua tenan telah Anda kunjungi!</p>`;
 
+      document.getElementById("rec-badges-list").innerHTML = (rec.recommended_badges || []).length
+        ? rec.recommended_badges
+            .map(
+              (b) => `
+              <div class="route-step">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <strong style="display:inline-flex; align-items:center; gap:6px;">${badgeIconSvg(b, 24)} ${escapeHtml(b.name)} (+${b.points} pts)</strong>
+                  <span class="pill warning" style="font-size:0.72rem;">${escapeHtml(b.progress)}</span>
+                </div>
+                <div class="muted" style="margin-top:4px;">Cara dapat: ${escapeHtml(b.how_to)}</div>
+              </div>
+            `
+            )
+            .join("")
+        : `<p class="muted">Semua 10 lencana sudah berhasil Anda kumpulkan.</p>`;
+
+      renderBadgeGrid("badges-grid", badges, true);
+
+      renderLocalRankingCard(data.local_ranking);
+
+      renderMyReviewsList();
+    }
+
+    function renderMyReviewsList() {
       const reviewsEl = document.getElementById("my-reviews-list");
-      reviewsEl.innerHTML = data.reviews.length
-        ? data.reviews
+      const allReviews = (cachedDashboard && cachedDashboard.reviews) || [];
+      const q = myReviewsState.query.trim().toLowerCase();
+      const filtered = q
+        ? allReviews.filter(
+            (r) =>
+              String(r.product_name || "").toLowerCase().includes(q) ||
+              String(r.stand_code || "").toLowerCase().includes(q) ||
+              String(r.comment || "").toLowerCase().includes(q)
+          )
+        : allReviews;
+      const paged = paginateSlice(filtered, myReviewsState.page, myReviewsState.pageSize);
+      myReviewsState.page = paged.page;
+
+      reviewsEl.innerHTML = paged.items.length
+        ? paged.items
             .map(
               (r) => `
             <div class="review-item">
               <div class="review-meta">
-                <strong>${escapeHtml(r.badge_icon)} ${escapeHtml(r.product_name)} (${escapeHtml(r.stand_code)})</strong>
-                <span class="stars-text">${renderStarsText(r.rating)} (${r.rating}/5)</span>
+                <strong>${escapeHtml(r.product_name)} (${escapeHtml(r.stand_code)} • ${escapeHtml(r.category)})</strong>
+                <div>${renderStarsText(r.rating)}</div>
               </div>
               <div>${escapeHtml(r.comment)}</div>
+              <div style="margin-top:6px;">${renderSentimentChips(r.pos_keywords, r.neg_keywords)}</div>
               <div class="muted" style="margin-top:4px;">${escapeHtml(formatDateTime(r.reviewed_at))}</div>
             </div>
           `
             )
             .join("")
-        : `<p class="muted">Belum ada penilaian. Scan barcode stand untuk mulai menilai!</p>`;
+        : `<p class="muted">${q ? "Tidak ada riwayat penilaian yang cocok dengan pencarian." : "Belum ada penilaian. Scan QR tenan untuk mulai menilai!"}</p>`;
+
+      renderPaginationBar("my-reviews-pagination", paged, (nextPage) => {
+        myReviewsState.page = nextPage;
+        renderMyReviewsList();
+      });
     }
 
-    async function loadLeaderboard() {
-      const snapshot = await apiFetch("/api/ranking");
-      renderLeaderboardWidget("leaderboard-card", snapshot, loadLeaderboard);
-    }
+    document.getElementById("my-reviews-search").addEventListener("input", (e) => {
+      myReviewsState.query = e.target.value;
+      myReviewsState.page = 1;
+      renderMyReviewsList();
+    });
 
     (async () => {
       const user = await requireSession("visitor");
       if (!user) return;
-      await Promise.all([loadDashboard(), loadLeaderboard()]);
+      await loadDashboard();
 
       const params = new URLSearchParams(window.location.search);
       const scannedCode = params.get("code");

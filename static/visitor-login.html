@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ExpoQuest</title>
+  <link rel="stylesheet" href="/css/style.css?v=5" />
+</head>
+<body>
+  <div class="auth-shell">
+    <div class="hero-banner">
+      <div class="brand-logo" style="margin: 0 auto; width: 50px; height: 50px; font-size: 1.1rem;">EQ</div>
+      <h1>ExpoQuest</h1>
+      <p>Pameran Karya Prodi Sistem Informasi UIN Sunan Ampel Surabaya. Masuk tanpa email &amp; password!</p>
+    </div>
+
+    <div class="card">
+      <div class="card-header" style="margin-bottom: 10px;">
+        <div>
+          <h2 class="card-title">Daftar / Masuk Pengunjung</h2>
+          <p class="card-subtitle">
+            Setiap perangkat hanya dapat dipakai untuk <strong>1 akun mahasiswa (NIM)</strong>.
+          </p>
+        </div>
+      </div>
+
+      <form id="form-visitor-enter">
+        <div class="form-group">
+          <label for="reg-nama">Nama Lengkap</label>
+          <input id="reg-nama" type="text" required placeholder="Contoh: Siti Rahmawati" />
+        </div>
+        <div class="form-group">
+          <label for="reg-nim">NIM</label>
+          <input id="reg-nim" type="text" required placeholder="Contoh: 2210511045" />
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="reg-fakultas">Fakultas</label>
+            <input id="reg-fakultas" type="text" required placeholder="Contoh: Ilmu Komputer" />
+          </div>
+          <div class="form-group">
+            <label for="reg-prodi">Program Studi (Prodi)</label>
+            <input id="reg-prodi" type="text" required placeholder="Contoh: Sistem Informasi" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="reg-avatar">Foto Profil Mahasiswa (Wajib saat pendaftaran awal)</label>
+          <input id="reg-avatar" type="file" accept="image/png,image/jpeg,image/webp" />
+          <div id="avatar-preview-wrap" class="hidden" style="display:flex; align-items:center; gap:10px; margin-top:8px;">
+            <img id="avatar-preview-img" class="avatar-img" alt="Preview Foto" />
+            <span class="muted">Foto siap diunggah</span>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary" id="btn-submit-enter" style="width: 100%;">
+          Masuk &amp; Mulai Jelajah Tenan
+        </button>
+      </form>
+
+      <!-- Web Client Queue Overlay -->
+      <div id="queue-panel" class="queue-box hidden" style="margin-top: 14px;">
+        <h3 style="margin: 0 0 4px;">Antrian Masuk Aktif</h3>
+        <p class="muted" style="margin: 0 0 10px;">
+          Banyak mahasiswa sedang masuk bersamaan. Mohon tunggu sebentar, Anda akan masuk otomatis.
+        </p>
+        <div class="pill warning" style="font-size: 0.95rem;">
+          Posisi Antrian: <strong id="q-pos">#1</strong> • Estimasi: <strong id="q-wait">2 detik</strong>
+        </div>
+      </div>
+
+      <p class="muted" style="text-align: center; margin: 14px 0 0;">
+        <a href="/">← Lihat Dashboard Peringkat Pameran</a>
+      </p>
+    </div>
+  </div>
+
+  <script src="/js/common.js?v=6"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const nextPath = params.get("next");
+    let compressedAvatarData = "";
+    let queueTimer = null;
+
+    function navigateAfterAuth(user) {
+      if (nextPath && nextPath.startsWith("/") && user.role === "visitor") {
+        window.location.href = nextPath;
+        return;
+      }
+      redirectByRole(user.role);
+    }
+
+    (async () => {
+      try {
+        const res = await apiFetch("/api/me");
+        navigateAfterAuth(res.user);
+      } catch (_) {}
+    })();
+
+    // Resize image client-side cleanly so high-res camera selfies stay lightweight
+    document.getElementById("reg-avatar").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) {
+        compressedAvatarData = "";
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 360;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          const c = document.createElement("canvas");
+          c.width = w;
+          c.height = h;
+          c.getContext("2d").drawImage(img, 0, 0, w, h);
+          compressedAvatarData = c.toDataURL("image/jpeg", 0.82);
+          document.getElementById("avatar-preview-img").src = compressedAvatarData;
+          document.getElementById("avatar-preview-wrap").classList.remove("hidden");
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    async function submitEnter(queueTicket = null) {
+      const payload = {
+        nama: document.getElementById("reg-nama").value.trim(),
+        nim: document.getElementById("reg-nim").value.trim(),
+        fakultas: document.getElementById("reg-fakultas").value.trim(),
+        prodi: document.getElementById("reg-prodi").value.trim(),
+        device_id: getDeviceId(),
+        avatar_data: compressedAvatarData,
+        queue_ticket: queueTicket,
+      };
+      const btn = document.getElementById("btn-submit-enter");
+      btn.disabled = true;
+
+      try {
+        const res = await apiFetch("/api/visitor/enter", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+
+        if (res.status === 202 && res.queued) {
+          document.getElementById("queue-panel").classList.remove("hidden");
+          document.getElementById("q-pos").textContent = `#${res.position}`;
+          document.getElementById("q-wait").textContent = `${res.wait_seconds} detik`;
+          pollQueueTicket(res.ticket);
+          return;
+        }
+
+        document.getElementById("queue-panel").classList.add("hidden");
+        showToast(res.message, "success");
+        navigateAfterAuth(res.user);
+      } catch (err) {
+        btn.disabled = false;
+        showToast(err.message, "error");
+      }
+    }
+
+    function pollQueueTicket(ticket) {
+      if (queueTimer) clearInterval(queueTimer);
+      queueTimer = setInterval(async () => {
+        try {
+          const st = await apiFetch(`/api/queue/status?ticket=${encodeURIComponent(ticket)}`);
+          if (st.ready) {
+            clearInterval(queueTimer);
+            await submitEnter(ticket);
+          } else if (st.found) {
+            document.getElementById("q-pos").textContent = `#${st.position}`;
+            document.getElementById("q-wait").textContent = `${st.wait_seconds} detik`;
+          }
+        } catch (_) {}
+      }, 1500);
+    }
+
+    document.getElementById("form-visitor-enter").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await submitEnter(null);
+    });
+  </script>
+</body>
+</html>

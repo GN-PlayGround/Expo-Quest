@@ -3,173 +3,364 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ExpoQuest — Pameran Karya Mahasiswa</title>
-  <link rel="stylesheet" href="/css/style.css" />
+  <title>ExpoQuest</title>
+  <link rel="stylesheet" href="/css/style.css?v=8" />
+  <style>
+    .stage-topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .stage-container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 22px 20px 48px;
+    }
+    .stage-stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .stage-kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .stage-kpi-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .stage-kpi-value {
+      font-size: 2rem;
+      font-weight: 800;
+      margin-top: 4px;
+      color: var(--text);
+    }
+    .podium-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .podium-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .podium-card.podium-1 {
+      background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
+      border-color: #fcd34d;
+    }
+    .podium-card.podium-2 {
+      background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
+      border-color: #cbd5e1;
+    }
+    .podium-card.podium-3 {
+      background: linear-gradient(180deg, #fff7ed 0%, #ffffff 100%);
+      border-color: #fdba74;
+    }
+    .podium-medal { font-size: 2rem; line-height: 1; }
+    .podium-title { font-size: 1.3rem; font-weight: 800; margin: 8px 0 3px; color: var(--text); }
+    .podium-sub { font-size: 0.88rem; color: var(--muted); margin-bottom: 12px; }
+    .podium-score-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .podium-score { font-size: 1.8rem; font-weight: 900; color: var(--primary); }
+    .stage-main-grid {
+      display: grid;
+      grid-template-columns: 1fr 290px;
+      gap: 18px;
+      align-items: start;
+    }
+    .stage-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+    .join-qr-box {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: inline-flex;
+      justify-content: center;
+      margin: 12px 0;
+    }
+    .join-qr-box svg { width: 190px; height: auto; }
+    @media (max-width: 1024px) {
+      .stage-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .podium-grid, .stage-main-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .stage-container { padding: 14px 10px 36px; }
+      .stage-card { padding: 14px 12px; border-radius: 14px; }
+      .stage-kpi { padding: 12px; }
+      .stage-kpi-value { font-size: 1.45rem; }
+      .podium-card { padding: 14px; }
+    }
+  </style>
 </head>
 <body>
-  <div class="auth-shell">
-    <div class="hero-banner">
-      <div class="brand-logo" style="margin: 0 auto; width: 52px; height: 52px; font-size: 1.6rem;">🎮</div>
-      <h1>ExpoQuest Pameran Karya</h1>
-      <p>Kunjungi stand karya mahasiswa, scan barcode, beri penilaian, dan kumpulkan lencana!</p>
-    </div>
-
-    <div class="card">
-      <div class="tabs">
-        <button type="button" class="tab-btn active" id="tab-register" onclick="switchAuthTab('register')">
-          Pengunjung (Tanpa Password)
-        </button>
-        <button type="button" class="tab-btn" id="tab-login" onclick="switchAuthTab('login')">
-          Login Pemilik / Admin
+  <header class="stage-topbar">
+    <div class="topbar-inner" style="max-width: 1280px;">
+      <div class="brand">
+        <div class="brand-logo">EQ</div>
+        <div>
+          <div style="font-size: 1.15rem;">ExpoQuest</div>
+          <div class="muted" id="pub-schedule-line">Pameran Prodi Sistem Informasi UIN Sunan Ampel Surabaya</div>
+        </div>
+      </div>
+      <div class="user-pill">
+        <span class="pill warning">Update berikutnya: <strong id="pub-countdown">--:--</strong></span>
+        <a href="/visitor/login" class="btn btn-primary btn-sm">Masuk Mahasiswa</a>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleFullscreen()">
+          <svg class="inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          Layar Penuh
         </button>
       </div>
-
-      <!-- Passwordless Visitor Entry Form -->
-      <form id="form-register">
-        <p class="muted" style="margin: 0 0 12px;">
-          Isi data diri Anda sekali saja (tanpa perlu buat password). Jika sudah pernah masuk sebelumnya, isi <strong>NIM &amp; Nama</strong> yang sama untuk melanjutkan koleksi lencana Anda.
-        </p>
-        <div class="form-group">
-          <label for="reg-nama">Nama Lengkap</label>
-          <input id="reg-nama" type="text" required placeholder="Contoh: Siti Rahmawati" />
-        </div>
-        <div class="form-group">
-          <label for="reg-nim">NIM</label>
-          <input id="reg-nim" type="text" required placeholder="Contoh: 2210511045" />
-        </div>
-        <div class="grid-2">
-          <div class="form-group">
-            <label for="reg-fakultas">Fakultas</label>
-            <input id="reg-fakultas" type="text" required placeholder="Contoh: Ilmu Komputer" />
-          </div>
-          <div class="form-group">
-            <label for="reg-prodi">Program Studi (Prodi)</label>
-            <input id="reg-prodi" type="text" required placeholder="Contoh: Informatika" />
-          </div>
-        </div>
-        <button type="submit" class="btn btn-primary" style="width: 100%;">
-          Masuk &amp; Mulai Jelajah Stand
-        </button>
-      </form>
-
-      <!-- Login Form (Owner / Super Admin) -->
-      <form id="form-login" class="hidden">
-        <div class="form-group">
-          <label for="login-username">Username (Pemilik Produk / Super Admin)</label>
-          <input id="login-username" type="text" required placeholder="Masukkan username" />
-        </div>
-        <div class="form-group">
-          <label for="login-password">Password</label>
-          <input id="login-password" type="password" required placeholder="Masukkan password" />
-        </div>
-        <button type="submit" class="btn btn-primary" style="width: 100%;">
-          Masuk ke Dashboard
-        </button>
-
-        <div class="demo-box">
-          <strong>Akun Demo Pemilik &amp; Admin:</strong>
-          <div class="muted">Klik untuk mengisi form login dengan cepat:</div>
-          <div class="demo-actions">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="fillDemo('admin', 'admin123')">
-              Super Admin (admin)
-            </button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="fillDemo('owner1', 'owner123')">
-              Pemilik Stand 1 (owner1)
-            </button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="fillDemo('owner2', 'owner123')">
-              Pemilik Stand 2 (owner2)
-            </button>
-          </div>
-        </div>
-      </form>
     </div>
-  </div>
+  </header>
 
-  <script src="/js/common.js"></script>
+  <main class="stage-container">
+    <section class="stage-stats">
+      <div class="stage-kpi">
+        <div class="stage-kpi-label">Total Tenan</div>
+        <div class="stage-kpi-value" id="pub-stands">0</div>
+      </div>
+      <div class="stage-kpi">
+        <div class="stage-kpi-label">Mahasiswa Terdaftar</div>
+        <div class="stage-kpi-value" id="pub-visitors">0</div>
+      </div>
+      <div class="stage-kpi">
+        <div class="stage-kpi-label">Total Penilaian Masuk</div>
+        <div class="stage-kpi-value" id="pub-reviews">0</div>
+      </div>
+      <div class="stage-kpi">
+        <div class="stage-kpi-label">Update Terakhir</div>
+        <div class="stage-kpi-value" id="pub-last-updated" style="font-size: 1.12rem; margin-top: 10px;">-</div>
+      </div>
+    </section>
+
+    <section class="podium-grid" id="podium-grid"></section>
+
+    <div class="stage-main-grid">
+      <section class="stage-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" style="font-size: 1.2rem;">Peringkat Global (IS Capstone, IoT &amp; Gabungan)</h2>
+            <p class="card-subtitle">Diperhitungkan otomatis dari kualitas ulasan, sentimen masukan, rating (1–10 bintang), jumlah pengunjung, dan preferensi personal.</p>
+          </div>
+        </div>
+        <div class="tabs" style="margin-bottom: 12px;">
+          <button type="button" class="tab-btn active" data-pub-tab="combined">Gabungan</button>
+          <button type="button" class="tab-btn" data-pub-tab="is_capstone">IS Capstone</button>
+          <button type="button" class="tab-btn" data-pub-tab="iot">IoT</button>
+        </div>
+        <div id="pub-terms" class="term-chips"></div>
+        <div class="list-toolbar">
+          <input type="search" id="pub-ranking-search" placeholder="Cari nama produk atau kode stand..." aria-label="Cari peringkat global" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Tenan &amp; Kategori</th>
+                <th>Skor Global</th>
+                <th>Rating (1–10)</th>
+                <th>Sentimen</th>
+                <th>Pengunjung</th>
+              </tr>
+            </thead>
+            <tbody id="pub-ranking-tbody"></tbody>
+          </table>
+        </div>
+        <div id="pub-ranking-pagination"></div>
+      </section>
+
+      <aside class="stage-card" style="text-align: center;">
+        <h3 style="margin: 0 0 6px; font-size: 1.1rem;">Ikut Menilai &amp; Raih Lencana!</h3>
+        <p class="muted" style="margin: 0;">Scan QR ini dari HP mahasiswa untuk masuk, lalu scan QR di setiap tenan.</p>
+        <div class="join-qr-box" id="pub-join-qr"><span class="muted">Memuat QR...</span></div>
+        <div class="muted" id="pub-join-url" style="word-break: break-all; margin-bottom: 12px;"></div>
+        <a href="/visitor/login" class="btn btn-primary" style="width: 100%;">Masuk &amp; Mulai Scan Tenan</a>
+      </aside>
+    </div>
+
+    <section class="stage-card" style="margin-top: 20px;">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title" style="font-size: 1.2rem;">10 Target Lencana Pengunjung</h2>
+          <p class="card-subtitle">Kunjungi tenan IS Capstone &amp; IoT Prodi SI UINSA Surabaya, tulis kritik bermutu, dan bagikan pencapaianmu!</p>
+        </div>
+        <span class="pill success">Total 10 Lencana</span>
+      </div>
+      <p class="mobile-badge-hint">Ketuk logo lencana di bawah untuk melihat penjelasan &amp; cara mendapatkannya.</p>
+      <div class="badge-grid" id="pub-badge-catalog"></div>
+    </section>
+  </main>
+
+  <script src="/js/common.js?v=10"></script>
   <script>
-    const params = new URLSearchParams(window.location.search);
-    const nextPath = params.get("next");
+    let pubCountdownTimer = null;
+    let latestPubData = null;
+    let activePubTab = "combined";
+    let pubPage = 1;
+    let pubQuery = "";
 
-    function switchAuthTab(tab) {
-      const regForm = document.getElementById("form-register");
-      const loginForm = document.getElementById("form-login");
-      const regTab = document.getElementById("tab-register");
-      const loginTab = document.getElementById("tab-login");
-
-      if (tab === "register") {
-        regForm.classList.remove("hidden");
-        loginForm.classList.add("hidden");
-        regTab.classList.add("active");
-        loginTab.classList.remove("active");
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
       } else {
-        regForm.classList.add("hidden");
-        loginForm.classList.remove("hidden");
-        regTab.classList.remove("active");
-        loginTab.classList.add("active");
+        document.exitFullscreen().catch(() => {});
       }
     }
 
-    function fillDemo(username, password) {
-      switchAuthTab("login");
-      document.getElementById("login-username").value = username;
-      document.getElementById("login-password").value = password;
-    }
-
-    function navigateAfterAuth(user) {
-      if (nextPath && nextPath.startsWith("/") && user.role === "visitor") {
-        window.location.href = nextPath;
-        return;
-      }
-      redirectByRole(user.role);
-    }
-
-    // Check if already logged in
-    (async () => {
-      try {
-        const { user } = await apiFetch("/api/me");
-        navigateAfterAuth(user);
-      } catch (_) {
-        // Not logged in
-      }
-    })();
-
-    document.getElementById("form-register").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const payload = {
-        nama: document.getElementById("reg-nama").value.trim(),
-        nim: document.getElementById("reg-nim").value.trim(),
-        fakultas: document.getElementById("reg-fakultas").value.trim(),
-        prodi: document.getElementById("reg-prodi").value.trim(),
-      };
-      try {
-        const res = await apiFetch("/api/visitor/enter", {
-          method: "POST",
-          body: JSON.stringify(payload),
-        });
-        showToast(res.message, "success");
-        navigateAfterAuth(res.user);
-      } catch (err) {
-        showToast(err.message, "error");
-      }
+    document.querySelectorAll("[data-pub-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activePubTab = btn.dataset.pubTab;
+        pubPage = 1;
+        document.querySelectorAll("[data-pub-tab]").forEach((b) => b.classList.toggle("active", b.dataset.pubTab === activePubTab));
+        if (latestPubData) renderPublicTable(latestPubData);
+      });
     });
 
-    document.getElementById("form-login").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const payload = {
-        username: document.getElementById("login-username").value.trim(),
-        password: document.getElementById("login-password").value,
-      };
-      try {
-        const res = await apiFetch("/api/login", {
-          method: "POST",
-          body: JSON.stringify(payload),
-        });
-        showToast(res.message, "success");
-        navigateAfterAuth(res.user);
-      } catch (err) {
-        showToast(err.message, "error");
-      }
+    document.getElementById("pub-ranking-search").addEventListener("input", (e) => {
+      pubQuery = e.target.value;
+      pubPage = 1;
+      if (latestPubData) renderPublicTable(latestPubData);
     });
+
+    function renderPublicTable(data) {
+      const lists = {
+        combined: data.rankings || [],
+        is_capstone: data.is_capstone_rankings || [],
+        iot: data.iot_rankings || [],
+      };
+      const baseList = lists[activePubTab] || [];
+      const q = pubQuery.trim().toLowerCase();
+      const filtered = q
+        ? baseList.filter(
+            (item) =>
+              String(item.product_name || "").toLowerCase().includes(q) ||
+              String(item.stand_code || "").toLowerCase().includes(q) ||
+              String(item.category || "").toLowerCase().includes(q)
+          )
+        : baseList;
+      const paged = paginateSlice(filtered, pubPage, 10);
+      pubPage = paged.page;
+      document.getElementById("pub-ranking-tbody").innerHTML = renderLeaderboardRowsHtml(paged.items);
+      renderPaginationBar("pub-ranking-pagination", paged, (nextPage) => {
+        pubPage = nextPage;
+        renderPublicTable(latestPubData);
+      });
+    }
+
+    function renderPublicScreen(data) {
+      latestPubData = data;
+      const stats = data.stats || {};
+      document.getElementById("pub-stands").textContent = stats.total_stands ?? 0;
+      document.getElementById("pub-visitors").textContent = stats.total_visitors ?? 0;
+      document.getElementById("pub-reviews").textContent = stats.total_reviews ?? 0;
+      document.getElementById("pub-last-updated").textContent = formatDateTime(data.last_updated_at);
+
+      if (data.schedule) {
+        document.getElementById("pub-schedule-line").textContent =
+          `${data.schedule.message} • Update Snapshot Setiap 1 Jam`;
+      }
+
+      const rankings = data.rankings || [];
+      const top3 = rankings.slice(0, 3);
+      document.getElementById("podium-grid").innerHTML = top3.length
+        ? top3
+            .map((item, idx) => `
+              <div class="podium-card podium-${idx + 1}">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <span class="rank-num rank-${item.rank_pos}" style="width:auto; padding:0 10px;">Peringkat #${item.rank_pos}</span>
+                  <span class="pill neutral" style="font-size:0.74rem;">${escapeHtml(item.category)}</span>
+                </div>
+                <div class="podium-title">${escapeHtml(item.product_name)}</div>
+                <div class="podium-sub">${escapeHtml(item.stand_code)}</div>
+                <div class="podium-score-row">
+                  <div>
+                    <div>${renderStarsText(item.avg_rating)} <span class="pos-chip">+${item.pos_count || 0}</span> <span class="neg-chip">-${item.neg_count || 0}</span></div>
+                    <div class="muted">${item.review_count} penilai • Bayes ${Number(item.bayesian_rating).toFixed(2)}</div>
+                  </div>
+                  <div class="podium-score">${Number(item.global_score || 0).toFixed(1)}</div>
+                </div>
+              </div>
+            `)
+            .join("")
+        : "";
+
+      const terms = data.global_query_terms || [];
+      document.getElementById("pub-terms").innerHTML = terms.length
+        ? `<span class="muted" style="align-self:center; margin-right:4px;">Topik Ulasan Populer:</span>` +
+          terms.slice(0, 10).map((t) => `<span class="term-chip">${escapeHtml(t.term)} (${Math.round((t.tfidf_weight || 0) * 100)}%)</span>`).join("")
+        : "";
+
+      renderPublicTable(data);
+      renderBadgeGrid("pub-badge-catalog", data.badge_catalog || [], false);
+
+      if (pubCountdownTimer) clearInterval(pubCountdownTimer);
+      const nextTime = new Date(data.next_update_at).getTime();
+      let triggeredRefresh = false;
+
+      const tick = () => {
+        const el = document.getElementById("pub-countdown");
+        const diffMs = nextTime - Date.now();
+        if (diffMs <= 0) {
+          el.textContent = "Memperbarui...";
+          if (!triggeredRefresh) {
+            triggeredRefresh = true;
+            clearInterval(pubCountdownTimer);
+            loadPublicRanking();
+          }
+          return;
+        }
+        const totalSec = Math.floor(diffMs / 1000);
+        el.textContent = `${String(Math.floor(totalSec / 60)).padStart(2, "0")}:${String(totalSec % 60).padStart(2, "0")}`;
+      };
+      tick();
+      pubCountdownTimer = setInterval(tick, 1000);
+    }
+
+    async function loadPublicRanking() {
+      try {
+        const data = await apiFetch("/api/public/ranking");
+        renderPublicScreen(data);
+      } catch (err) {
+        console.error("Gagal memuat papan peringkat:", err);
+      }
+    }
+
+    async function loadJoinQr() {
+      const origin = window.location.origin;
+      document.getElementById("pub-join-url").textContent = `${origin}/visitor/login`;
+      try {
+        const res = await fetch(`/api/public/join-qr?base_url=${encodeURIComponent(origin)}`);
+        if (res.ok) document.getElementById("pub-join-qr").innerHTML = await res.text();
+      } catch (_) {}
+    }
+
+    loadPublicRanking();
+    loadJoinQr();
+    setInterval(loadPublicRanking, 60000);
   </script>
 </body>
 </html>

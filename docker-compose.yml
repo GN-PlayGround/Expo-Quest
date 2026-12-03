@@ -1,0 +1,35 @@
+services:
+  app:
+    # Default image mengikuti repo GitHub Nidzom1505/Game-pameran di GHCR
+    image: ${APP_IMAGE:-ghcr.io/nidzom1505/game-pameran:latest}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-}
+      MINIO_BUCKET: ${MINIO_BUCKET:-expoquest-avatars}
+      MINIO_PREFIX: ${MINIO_PREFIX:-}
+      MINIO_SECURE: ${MINIO_SECURE:-false}
+      PAMERAN_HOST: 0.0.0.0
+      PAMERAN_PORT: 8080
+    volumes:
+      - expoquest_uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/public/ranking', timeout=5)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  expoquest_uploads:

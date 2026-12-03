@@ -1,4 +1,4 @@
-"""Pure-Python TF-IDF + BM25F hybrid multi-field ranking engine for Game-Pameran."""
+"""Pure-Python Sentiment + TF-IDF + BM25F Local & Global Ranking Engine (1-10 scale)."""
 
 from __future__ import annotations
 
@@ -18,10 +18,35 @@ STOPWORDS = frozenset(
         "tentang", "seperti", "hanya", "namun", "tetapi", "tapi", "jika",
         "bila", "kalau", "ketika", "setelah", "sebelum", "seluruh", "semua",
         "banyak", "sedikit", "cukup", "nya", "pun", "lah", "kah", "stand",
-        "stan", "booth", "pameran", "produk", "karya", "the", "and", "for",
-        "with", "this", "that", "are", "was", "were", "from", "into",
+        "stan", "booth", "pameran", "produk", "karya", "aplikasi", "the", "and",
+        "for", "with", "this", "that", "are", "was", "were", "from", "into",
     }
 )
+
+POSITIVE_WORDS = frozenset(
+    {
+        "bagus", "keren", "inovatif", "bermanfaat", "membantu", "mudah", "cepat",
+        "rapi", "akurat", "stabil", "kreatif", "solutif", "hebat", "mantap",
+        "efisien", "canggih", "jelas", "menarik", "responsif", "lengkap",
+        "berguna", "praktis", "rekomendasi", "memukau", "unggul", "lancar",
+        "nyaman", "intuitif", "baik", "luar", "terbaik", "profesional", "solid",
+        "good", "great", "awesome", "helpful", "fast", "clean", "innovative",
+        "useful", "accurate", "smart", "amazing", "best", "smooth", "friendly",
+    }
+)
+
+NEGATIVE_WORDS = frozenset(
+    {
+        "buruk", "jelek", "lambat", "lemot", "error", "bug", "susah", "sulit",
+        "bingung", "membingungkan", "ribet", "mahal", "crash", "lag", "kecil",
+        "buram", "gagal", "berantakan", "terbatas", "kasar", "monoton", "macet",
+        "telat", "delay", "kurang", "minim", "bocor", "rusak", "panas", "berat",
+        "bad", "slow", "hard", "confusing", "broken", "fail", "laggy", "noisy",
+        "unstable", "weak", "poor", "ugly", "incomplete",
+    }
+)
+
+NEGATIONS = frozenset({"tidak", "tak", "kurang", "belum", "bukan", "jangan", "no", "not"})
 
 TOKEN_RE = re.compile(r"[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)?")
 
@@ -36,6 +61,43 @@ def tokenize(text: str, remove_stopwords: bool = True) -> list[str]:
     return [t for t in tokens if len(t) > 1]
 
 
+def analyze_sentiment_keywords(text: str) -> dict[str, Any]:
+    """Extract positive & negative keywords (with basic negation handling) from review text."""
+    raw_tokens = tokenize(text, remove_stopwords=False)
+    pos_found: list[str] = []
+    neg_found: list[str] = []
+
+    for idx, tok in enumerate(raw_tokens):
+        prev_tok = raw_tokens[idx - 1] if idx > 0 else ""
+        is_negated = prev_tok in NEGATIONS
+
+        if tok in POSITIVE_WORDS:
+            if is_negated:
+                neg_found.append(f"{prev_tok} {tok}")
+            else:
+                pos_found.append(tok)
+        elif tok in NEGATIVE_WORDS:
+            if is_negated:
+                pos_found.append(f"{prev_tok} {tok}")
+            else:
+                neg_found.append(tok)
+
+    # Deduplicate while preserving order
+    pos_unique = list(dict.fromkeys(pos_found))
+    neg_unique = list(dict.fromkeys(neg_found))
+    pos_count = len(pos_found)
+    neg_count = len(neg_found)
+    sentiment_ratio = (pos_count + 1.0) / (pos_count + neg_count + 2.0)
+
+    return {
+        "pos_keywords": pos_unique,
+        "neg_keywords": neg_unique,
+        "pos_count": pos_count,
+        "neg_count": neg_count,
+        "sentiment_score": round(sentiment_ratio, 4),
+    }
+
+
 @dataclass(frozen=True)
 class FieldConfig:
     """BM25F field hyper-parameters: weight w_f and length normalization b_f."""
@@ -45,25 +107,31 @@ class FieldConfig:
 
 
 DEFAULT_FIELD_CONFIG: dict[str, FieldConfig] = {
-    "name": FieldConfig(weight=2.5, b=0.50),
-    "tags": FieldConfig(weight=2.0, b=0.40),
-    "description": FieldConfig(weight=1.2, b=0.75),
     "comments": FieldConfig(weight=3.0, b=0.75),
+    "name": FieldConfig(weight=2.5, b=0.50),
+    "features": FieldConfig(weight=2.0, b=0.50),
+    "tags": FieldConfig(weight=1.8, b=0.40),
+    "description": FieldConfig(weight=1.2, b=0.75),
 }
 
 
 @dataclass
 class StandDocument:
-    """Structured multi-field representation of a student exhibition product stand."""
+    """Structured multi-field representation of a tenant stand (IS Capstone / IoT)."""
 
     product_id: int
     stand_code: str
     product_name: str
     category: str
     description: str
+    features: str
     badge_icon: str
     comments: list[str]
     ratings: list[int]
+    pos_count: int = 0
+    neg_count: int = 0
+    pos_keywords_top: list[str] | None = None
+    neg_keywords_top: list[str] | None = None
 
     @property
     def visit_count(self) -> int:
@@ -74,6 +142,7 @@ class StandDocument:
         return {
             "name": tokenize(self.product_name),
             "tags": tokenize(self.category.replace("-", " ")),
+            "features": tokenize(self.features),
             "description": tokenize(self.description),
             "comments": tokenize(joined_comments),
         }
@@ -95,7 +164,7 @@ def compute_tfidf_corpus_stats(
 
     for doc in docs:
         ft = doc.field_tokens()
-        merged = ft["name"] + ft["tags"] + ft["description"] + ft["comments"]
+        merged = ft["name"] + ft["tags"] + ft["features"] + ft["description"] + ft["comments"]
         counts = Counter(merged)
         doc_term_counts[doc.product_id] = counts
         for term in counts.keys():
@@ -223,44 +292,168 @@ def compute_bm25f_scores(
 def compute_bayesian_rating(
     ratings: list[int], global_mean: float, confidence_c: float = 3.0
 ) -> float:
-    """Compute Bayesian-smoothed average rating to prevent cold-start sample bias."""
+    """Compute Bayesian-smoothed average rating (1-10 scale) to prevent cold-start bias."""
     if not ratings:
         return global_mean
     return (confidence_c * global_mean + sum(ratings)) / (confidence_c + len(ratings))
 
 
-def compute_global_ranking(docs: list[StandDocument]) -> dict[str, Any]:
-    """Compute TF-IDF + BM25F hybrid global ranking:
-      - 40% BM25F multi-field score
-      - 20% TF-IDF comment lexical informativeness
-      - 25% Bayesian-smoothed star rating
-      - 15% Log-saturated verified review/visit count
-    """
-    if not docs:
+def compute_local_ranking(
+    docs: list[StandDocument],
+    visitor_reviews: list[dict[str, Any]],
+    min_stands: int = 10,
+    idf_map: dict[str, float] | None = None,
+) -> dict[str, Any]:
+    """Compute personalized BM25F local ranking for a student after visiting >= 10 tenants."""
+    visited_count = len(visitor_reviews)
+    if visited_count < min_stands or not docs:
         return {
-            "algorithm": "TF-IDF + BM25F Hybrid Multi-Field Global Ranking",
-            "global_query_terms": [],
+            "unlocked": False,
+            "visited_count": visited_count,
+            "required": min_stands,
+            "local_query_terms": [],
             "rankings": [],
         }
 
-    _, global_query_terms, comment_info = compute_tfidf_corpus_stats(docs, top_k=12)
+    if idf_map is None:
+        idf_map, _, _ = compute_tfidf_corpus_stats(docs, top_k=12)
+
+    docs_by_id = {d.product_id: d for d in docs}
+    personal_term_weights: Counter[str] = Counter()
+    personal_ratings_by_pid: dict[int, int] = {}
+
+    for vr in visitor_reviews:
+        pid = int(vr["product_id"])
+        rating = int(vr["rating"])
+        personal_ratings_by_pid[pid] = rating
+        preference_weight = max(0.2, rating / 10.0)
+
+        # Weight terms from student's own comment and the stand's profile they rated
+        comment_tokens = tokenize(str(vr.get("comment") or ""))
+        for term in comment_tokens:
+            personal_term_weights[term] += preference_weight * idf_map.get(term, 1.0)
+
+        stand_doc = docs_by_id.get(pid)
+        if stand_doc and rating >= 7:
+            ft = stand_doc.field_tokens()
+            for term in (ft["name"] + ft["tags"] + ft["features"]):
+                personal_term_weights[term] += 0.5 * preference_weight * idf_map.get(term, 1.0)
+
+    top_local = personal_term_weights.most_common(12)
+    max_local_w = top_local[0][1] if top_local else 1.0
+    local_query = [(t, round(w / max_local_w, 4)) for t, w in top_local]
+
+    bm25f_local_raw, _ = compute_bm25f_scores(docs, local_query, k1=1.2)
+    max_bm25f = max(bm25f_local_raw.values()) if bm25f_local_raw else 0.0
+
+    all_ratings = [r for d in docs for r in d.ratings]
+    global_mean = (sum(all_ratings) / len(all_ratings)) if all_ratings else 6.5
+
+    local_items: list[dict[str, Any]] = []
+    for d in docs:
+        pid = d.product_id
+        bm25f_norm = (bm25f_local_raw[pid] / max_bm25f) if max_bm25f > 0 else 0.0
+        bayes = compute_bayesian_rating(d.ratings, global_mean, confidence_c=3.0)
+        bayes_norm = max(0.0, min(1.0, (bayes - 1.0) / 9.0))
+
+        my_rating = personal_ratings_by_pid.get(pid)
+        my_rating_norm = ((my_rating - 1.0) / 9.0) if my_rating is not None else bayes_norm
+
+        local_score = 100.0 * (0.55 * bm25f_norm + 0.25 * my_rating_norm + 0.20 * bayes_norm)
+        local_items.append(
+            {
+                "product_id": pid,
+                "stand_code": d.stand_code,
+                "product_name": d.product_name,
+                "category": d.category,
+                "badge_icon": d.badge_icon,
+                "my_rating": my_rating,
+                "avg_rating": round((sum(d.ratings) / len(d.ratings)) if d.ratings else 0.0, 2),
+                "review_count": len(d.ratings),
+                "personal_bm25_norm": round(bm25f_norm, 4),
+                "local_score": round(local_score, 2),
+            }
+        )
+
+    local_items.sort(key=lambda x: (-x["local_score"], -x["personal_bm25_norm"], x["product_id"]))
+    for idx, item in enumerate(local_items, start=1):
+        item["rank_pos"] = idx
+
+    return {
+        "unlocked": True,
+        "visited_count": visited_count,
+        "required": min_stands,
+        "local_query_terms": [{"term": t, "weight": w} for t, w in local_query],
+        "rankings": local_items,
+    }
+
+
+def _rank_subset(items: list[dict[str, Any]], category_filter: str | None = None) -> list[dict[str, Any]]:
+    subset = [
+        dict(item)
+        for item in items
+        if category_filter is None or item["category"].strip().lower() == category_filter.strip().lower()
+    ]
+    subset.sort(
+        key=lambda item: (
+            -item["global_score"],
+            -item["bm25f_score"],
+            -item["review_count"],
+            item["product_id"],
+        )
+    )
+    for idx, item in enumerate(subset, start=1):
+        item["rank_pos"] = idx
+    return subset
+
+
+def compute_global_ranking(
+    docs: list[StandDocument],
+    visitor_reviews_map: dict[int, list[dict[str, Any]]] | None = None,
+) -> dict[str, Any]:
+    """Compute Global Ranking (Combined, IS Capstone, IoT) incorporating personal BM25 feeds."""
+    if not docs:
+        return {
+            "algorithm": "Sentiment + TF-IDF + BM25F (Local -> Global Hybrid, 1-10 Scale)",
+            "global_query_terms": [],
+            "eligible_personal_voters": 0,
+            "rankings": [],
+            "is_capstone_rankings": [],
+            "iot_rankings": [],
+        }
+
+    idf_map, global_query_terms, comment_info = compute_tfidf_corpus_stats(docs, top_k=12)
     bm25f_raw, field_contribs = compute_bm25f_scores(docs, global_query_terms, k1=1.2)
+
+    # Aggregate personal BM25 signals from visitors who completed >= 10 tenants
+    personal_accum: dict[int, list[float]] = {d.product_id: [] for d in docs}
+    eligible_personal_voters = 0
+    if visitor_reviews_map:
+        for _, v_reviews in visitor_reviews_map.items():
+            if len(v_reviews) >= 10:
+                local_res = compute_local_ranking(docs, v_reviews, min_stands=10, idf_map=idf_map)
+                if local_res["unlocked"]:
+                    eligible_personal_voters += 1
+                    for lr in local_res["rankings"]:
+                        personal_accum[lr["product_id"]].append(float(lr["personal_bm25_norm"]))
 
     max_bm25f = max(bm25f_raw.values()) if bm25f_raw else 0.0
     max_visits = max((d.visit_count for d in docs), default=0)
 
     all_ratings = [r for d in docs for r in d.ratings]
-    global_mean_rating = (sum(all_ratings) / len(all_ratings)) if all_ratings else 3.5
+    global_mean_rating = (sum(all_ratings) / len(all_ratings)) if all_ratings else 6.5
 
     ranked_items: list[dict[str, Any]] = []
     for d in docs:
         pid = d.product_id
         bm25f_norm = (bm25f_raw[pid] / max_bm25f) if max_bm25f > 0 else 0.0
         tfidf_info_norm = comment_info.get(pid, 0.0)
+        sentiment_ratio = (d.pos_count + 1.0) / (d.pos_count + d.neg_count + 2.0)
+        sentiment_info_norm = 0.55 * tfidf_info_norm + 0.45 * sentiment_ratio
 
         raw_avg_rating = (sum(d.ratings) / len(d.ratings)) if d.ratings else 0.0
         bayes_rating = compute_bayesian_rating(d.ratings, global_mean_rating, confidence_c=3.0)
-        bayes_rating_norm = max(0.0, min(1.0, (bayes_rating - 1.0) / 4.0))
+        bayes_rating_norm = max(0.0, min(1.0, (bayes_rating - 1.0) / 9.0))
 
         visit_norm = (
             math.log1p(d.visit_count) / math.log1p(max_visits)
@@ -268,11 +461,15 @@ def compute_global_ranking(docs: list[StandDocument]) -> dict[str, Any]:
             else 0.0
         )
 
+        p_scores = personal_accum.get(pid, [])
+        personal_bm25_norm = (sum(p_scores) / len(p_scores)) if p_scores else bm25f_norm
+
         final_score = 100.0 * (
-            0.40 * bm25f_norm
-            + 0.20 * tfidf_info_norm
+            0.35 * bm25f_norm
+            + 0.15 * sentiment_info_norm
             + 0.25 * bayes_rating_norm
             + 0.15 * visit_norm
+            + 0.10 * personal_bm25_norm
         )
 
         ranked_items.append(
@@ -285,33 +482,35 @@ def compute_global_ranking(docs: list[StandDocument]) -> dict[str, Any]:
                 "avg_rating": round(raw_avg_rating, 2),
                 "bayesian_rating": round(bayes_rating, 2),
                 "review_count": len(d.ratings),
+                "pos_count": d.pos_count,
+                "neg_count": d.neg_count,
+                "pos_keywords_top": (d.pos_keywords_top or [])[:5],
+                "neg_keywords_top": (d.neg_keywords_top or [])[:5],
                 "bm25f_score": round(bm25f_raw[pid], 4),
+                "personal_bm25_score": round(personal_bm25_norm * 100, 1),
                 "global_score": round(final_score, 2),
                 "breakdown": {
                     "bm25f_norm": round(bm25f_norm * 100, 1),
-                    "tfidf_info_norm": round(tfidf_info_norm * 100, 1),
+                    "sentiment_info_norm": round(sentiment_info_norm * 100, 1),
                     "bayesian_rating_norm": round(bayes_rating_norm * 100, 1),
                     "visit_norm": round(visit_norm * 100, 1),
+                    "personal_bm25_norm": round(personal_bm25_norm * 100, 1),
                     "bm25f_field_contributions": field_contribs[pid],
                 },
             }
         )
 
-    ranked_items.sort(
-        key=lambda item: (
-            -item["global_score"],
-            -item["bm25f_score"],
-            -item["review_count"],
-            item["product_id"],
-        )
-    )
-    for idx, item in enumerate(ranked_items, start=1):
-        item["rank_pos"] = idx
+    combined = _rank_subset(ranked_items, None)
+    is_capstone = _rank_subset(ranked_items, "IS Capstone")
+    iot = _rank_subset(ranked_items, "IoT")
 
     return {
-        "algorithm": "TF-IDF + BM25F Hybrid Multi-Field Global Ranking",
+        "algorithm": "Sentiment + TF-IDF + BM25F (Local -> Global Hybrid, 1-10 Scale)",
+        "eligible_personal_voters": eligible_personal_voters,
         "global_query_terms": [
             {"term": term, "tfidf_weight": weight} for term, weight in global_query_terms
         ],
-        "rankings": ranked_items,
+        "rankings": combined,
+        "is_capstone_rankings": is_capstone,
+        "iot_rankings": iot,
     }

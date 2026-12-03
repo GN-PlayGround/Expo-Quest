@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal Tenan — ExpoQuest</title>
+  <link rel="stylesheet" href="/css/style.css?v=5" />
+</head>
+<body>
+  <div class="auth-shell">
+    <div class="hero-banner">
+      <div class="brand-logo" style="margin: 0 auto; width: 50px; height: 50px; font-size: 1.1rem;">EQ</div>
+      <h1>ExpoQuest — Portal Tenan</h1>
+      <p>Pameran Prodi Sistem Informasi UIN Sunan Ampel Surabaya. Masuk untuk menampilkan QR Code &amp; memantau rating produk Anda.</p>
+    </div>
+
+    <div class="card">
+      <form id="form-owner-login">
+        <div class="form-group">
+          <label for="owner-username">Username Tenan</label>
+          <input id="owner-username" type="text" required autocomplete="username" placeholder="Masukkan username tenan" />
+        </div>
+        <div class="form-group">
+          <label for="owner-password">Password Tenan</label>
+          <input id="owner-password" type="password" required autocomplete="current-password" placeholder="Masukkan password" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">
+          Masuk ke Dashboard Tenan
+        </button>
+      </form>
+      <p class="muted" style="text-align: center; margin: 14px 0 0;">
+        Mahasiswa pengunjung? <a href="/visitor/login">Masuk lewat portal mahasiswa</a>
+      </p>
+    </div>
+  </div>
+
+  <script src="/js/common.js?v=6"></script>
+  <script>
+    (async () => {
+      try {
+        const res = await apiFetch("/api/me");
+        redirectByRole(res.user.role);
+      } catch (_) {}
+    })();
+
+    document.getElementById("form-owner-login").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        username: document.getElementById("owner-username").value.trim(),
+        password: document.getElementById("owner-password").value,
+      };
+      const btn = e.target.querySelector('button[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = "Memeriksa..."; }
+      try {
+        const res = await apiFetch("/api/owner/login", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        showToast(res.message, "success");
+        window.location.href = "/owner.html";
+      } catch (err) {
+        showToast(err.message, "error");
+        if (btn) { btn.disabled = false; btn.textContent = "Masuk ke Dashboard Tenan"; }
+      }
+    });
+  </script>
+</body>
+</html>
