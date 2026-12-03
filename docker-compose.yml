@@ -14,12 +14,6 @@ services:
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
-      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-}
-      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-}
-      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-}
-      MINIO_BUCKET: ${MINIO_BUCKET:-expoquest-avatars}
-      MINIO_PREFIX: ${MINIO_PREFIX:-}
-      MINIO_SECURE: ${MINIO_SECURE:-false}
       PAMERAN_HOST: 0.0.0.0
       PAMERAN_PORT: 8080
     volumes:

@@ -494,6 +494,10 @@ textarea {
   margin: 10px auto;
 }
 
+.selfie-mirror {
+  transform: scaleX(-1);
+}
+
 .qr-frame {
   background: #fff;
   border: 1px solid var(--border);

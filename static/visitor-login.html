@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ExpoQuest</title>
-  <link rel="stylesheet" href="/css/style.css?v=5" />
+  <link rel="stylesheet" href="/css/style.css?v=9" />
 </head>
 <body>
   <div class="auth-shell">
@@ -44,11 +44,28 @@
           </div>
         </div>
         <div class="form-group">
-          <label for="reg-avatar">Foto Profil Mahasiswa (Wajib saat pendaftaran awal)</label>
-          <input id="reg-avatar" type="file" accept="image/png,image/jpeg,image/webp" />
-          <div id="avatar-preview-wrap" class="hidden" style="display:flex; align-items:center; gap:10px; margin-top:8px;">
-            <img id="avatar-preview-img" class="avatar-img" alt="Preview Foto" />
-            <span class="muted">Foto siap diunggah</span>
+          <label>Selfie Kamera Mahasiswa (Wajib saat pendaftaran awal)</label>
+          <div class="scanner-box" id="selfie-box" style="margin-bottom: 8px;">
+            <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-open-selfie">
+                <svg class="inline-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                Buka Kamera Selfie
+              </button>
+              <button type="button" class="btn btn-success btn-sm hidden" id="btn-capture-selfie">Ambil Foto Selfie</button>
+              <button type="button" class="btn btn-secondary btn-sm hidden" id="btn-close-selfie">Tutup Kamera</button>
+            </div>
+            <video id="selfie-video" class="scanner-video selfie-mirror hidden" playsinline muted autoplay></video>
+            <input id="reg-avatar" type="file" accept="image/*" capture="user" class="hidden" />
+            <p id="selfie-status" class="muted" style="margin: 8px 0 0;">
+              Ambil foto selfie langsung dari kamera depan Anda (khusus pendaftar baru).
+            </p>
+          </div>
+          <div id="avatar-preview-wrap" class="hidden" style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; padding:8px 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface-alt);">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <img id="avatar-preview-img" class="avatar-img" alt="Preview Selfie" />
+              <span class="muted" style="color:#047857; font-weight:600;">Selfie siap diunggah</span>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-retake-selfie">Foto Ulang</button>
           </div>
         </div>
         <button type="submit" class="btn btn-primary" id="btn-submit-enter" style="width: 100%;">
@@ -73,12 +90,21 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=6"></script>
+  <script src="/js/common.js?v=10"></script>
   <script>
     const params = new URLSearchParams(window.location.search);
     const nextPath = params.get("next");
     let compressedAvatarData = "";
     let queueTimer = null;
+    let selfieStream = null;
+
+    const selfieVideo = document.getElementById("selfie-video");
+    const selfieStatus = document.getElementById("selfie-status");
+    const btnOpenSelfie = document.getElementById("btn-open-selfie");
+    const btnCaptureSelfie = document.getElementById("btn-capture-selfie");
+    const btnCloseSelfie = document.getElementById("btn-close-selfie");
+    const btnRetakeSelfie = document.getElementById("btn-retake-selfie");
+    const nativeCameraInput = document.getElementById("reg-avatar");
 
     function navigateAfterAuth(user) {
       if (nextPath && nextPath.startsWith("/") && user.role === "visitor") {
@@ -95,11 +121,91 @@
       } catch (_) {}
     })();
 
-    // Resize image client-side cleanly so high-res camera selfies stay lightweight
-    document.getElementById("reg-avatar").addEventListener("change", (e) => {
+    function setSelfiePreview(dataUrl) {
+      compressedAvatarData = dataUrl;
+      document.getElementById("avatar-preview-img").src = dataUrl;
+      document.getElementById("avatar-preview-wrap").classList.remove("hidden");
+      selfieStatus.textContent = "Foto selfie berhasil diambil.";
+    }
+
+    function stopSelfieCamera() {
+      if (selfieStream) {
+        for (const track of selfieStream.getTracks()) {
+          track.stop();
+        }
+        selfieStream = null;
+      }
+      selfieVideo.srcObject = null;
+      selfieVideo.classList.add("hidden");
+      btnCaptureSelfie.classList.add("hidden");
+      btnCloseSelfie.classList.add("hidden");
+      btnOpenSelfie.classList.remove("hidden");
+    }
+
+    async function startSelfieCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        selfieStatus.textContent = "Membuka kamera selfie perangkat...";
+        nativeCameraInput.click();
+        return;
+      }
+      try {
+        selfieStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "user" }, width: { ideal: 640 }, height: { ideal: 640 } },
+          audio: false,
+        });
+        selfieVideo.srcObject = selfieStream;
+        selfieVideo.classList.remove("hidden");
+        await selfieVideo.play();
+        btnOpenSelfie.classList.add("hidden");
+        btnCaptureSelfie.classList.remove("hidden");
+        btnCloseSelfie.classList.remove("hidden");
+        selfieStatus.textContent = "Posisikan wajah di tengah kamera lalu tekan Ambil Foto Selfie.";
+      } catch (err) {
+        stopSelfieCamera();
+        selfieStatus.textContent = "Kamera web belum diizinkan — mencoba kamera perangkat...";
+        nativeCameraInput.click();
+      }
+    }
+
+    btnOpenSelfie.addEventListener("click", startSelfieCamera);
+    btnCloseSelfie.addEventListener("click", () => {
+      stopSelfieCamera();
+      selfieStatus.textContent = "Kamera selfie ditutup.";
+    });
+    btnRetakeSelfie.addEventListener("click", startSelfieCamera);
+
+    btnCaptureSelfie.addEventListener("click", () => {
+      const vw = selfieVideo.videoWidth || 360;
+      const vh = selfieVideo.videoHeight || 360;
+      const maxDim = 360;
+      let w = vw;
+      let h = vh;
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) {
+          h = Math.round((h * maxDim) / w);
+          w = maxDim;
+        } else {
+          w = Math.round((w * maxDim) / h);
+          h = maxDim;
+        }
+      }
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext("2d");
+      ctx.translate(w, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(selfieVideo, 0, 0, w, h);
+      setSelfiePreview(c.toDataURL("image/jpeg", 0.84));
+      stopSelfieCamera();
+    });
+
+    window.addEventListener("beforeunload", stopSelfieCamera);
+
+    // Resize native camera capture cleanly so high-res selfies stay lightweight
+    nativeCameraInput.addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) {
-        compressedAvatarData = "";
         return;
       }
       const reader = new FileReader();
@@ -122,9 +228,7 @@
           c.width = w;
           c.height = h;
           c.getContext("2d").drawImage(img, 0, 0, w, h);
-          compressedAvatarData = c.toDataURL("image/jpeg", 0.82);
-          document.getElementById("avatar-preview-img").src = compressedAvatarData;
-          document.getElementById("avatar-preview-wrap").classList.remove("hidden");
+          setSelfiePreview(c.toDataURL("image/jpeg", 0.84));
         };
         img.src = reader.result;
       };

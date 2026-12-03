@@ -10,7 +10,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app.py db.py qr.py ranking.py storage.py ./
+COPY app.py db.py qr.py ranking.py ./
 COPY static ./static
 
 RUN mkdir -p /app/uploads/avatars

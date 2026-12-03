@@ -57,7 +57,6 @@ Pada pameran karya mahasiswa Program Studi Sistem Informasi UIN Sunan Ampel Sura
 
 - **Backend**: Python 3.12+ (`http.server.ThreadingHTTPServer`, `hashlib`, `hmac`, `csv`)
 - **Database Driver**: PostgreSQL via `psycopg >= 3.2` dan `psycopg_pool >= 3.2`
-- **Object Storage**: MinIO S3-compatible via `minio >= 7.2` (dengan AWS SigV4 fallback & disk lokal fallback)
 - **Environment Loader**: `python-dotenv >= 1.0`
 - **Excel Parser & Generator**: `openpyxl >= 3.1`
 - **Frontend**: HTML5, CSS3 responsif (mobile-first), Vanilla JavaScript ES6+ (`BarcodeDetector` QR scanner & Canvas PNG generator)
@@ -107,12 +106,6 @@ docker compose --env-file .env up --build
 | `DB_NAME` | `db_expoquest` | Nama database yang dialokasikan untuk proyek |
 | `DB_USER` | `user_expoquest` | Username database |
 | `DB_PASSWORD` | `(rahasia)` | Password database (diisi di menu Environment Variables Portainer) |
-| `MINIO_ENDPOINT` | `minio.sinflab.my.id` | Host/port MinIO untuk simpan foto profil mahasiswa (opsional) |
-| `MINIO_ACCESS_KEY` | `(dari admin)` | Access key / username MinIO |
-| `MINIO_SECRET_KEY` | `(rahasia)` | Secret key / password MinIO |
-| `MINIO_BUCKET` | `expoquest-avatars` | Nama bucket MinIO (misal `bucket-arsip-mhs-sad-2226`) |
-| `MINIO_PREFIX` | `avatars` | Subfolder di dalam bucket (misal `expoquest/foto-mahasiswa`) |
-| `MINIO_SECURE` | `true` / `false` | Gunakan `true` jika endpoint MinIO memakai HTTPS |
 | `PAMERAN_HOST` | `0.0.0.0` | Alamat bind HTTP server di dalam container |
 | `PAMERAN_PORT` | `8080` | Port internal aplikasi Python di dalam container |
 | `APP_PORT` | `8080` | Port publik container sesuai alokasi formulir lab |
@@ -184,7 +177,6 @@ python -m py_compile app.py db.py qr.py ranking.py
 ├── db.py                  # Koneksi pool PostgreSQL, skema & migrasi tabel
 ├── qr.py                  # Generator QR Code SVG pure-Python
 ├── ranking.py             # Mesin analisis sentimen & pemeringkatan
-├── storage.py             # Penyimpanan foto profil MinIO (S3) & fallback lokal
 ├── Dockerfile             # Image container produksi Python 3.12
 ├── docker-compose.yml     # Definisi stack Portainer (tanpa service DB)
 ├── .env.example           # Template konfigurasi environment

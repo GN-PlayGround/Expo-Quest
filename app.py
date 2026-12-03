@@ -44,7 +44,6 @@ from db import (
 )
 from qr import generate_qr_svg
 from ranking import analyze_sentiment_keywords, compute_local_ranking
-from storage import get_minio_config, is_minio_enabled, read_avatar_bytes, save_avatar_bytes
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -658,8 +657,8 @@ def _save_avatar_file(nim: str, avatar_data: str) -> str:
 
     safe_nim = re.sub(r"[^a-zA-Z0-9_-]+", "_", nim)[:24] or "user"
     filename = f"{safe_nim}_{secrets.token_hex(6)}.{ext}"
-    content_type = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}.get(ext, "image/jpeg")
-    return save_avatar_bytes(filename, raw_bytes, content_type, AVATAR_DIR)
+    (AVATAR_DIR / filename).write_bytes(raw_bytes)
+    return f"/uploads/avatars/{filename}"
 
 
 class PameranHTTPServer(ThreadingHTTPServer):
@@ -831,17 +830,7 @@ class PameranHandler(BaseHTTPRequestHandler):
 
         if path.startswith("/uploads/avatars/"):
             rel = path.removeprefix("/uploads/avatars/")
-            found = read_avatar_bytes(rel, AVATAR_DIR)
-            if found is None:
-                self._send_json(404, {"error": "Foto profil tidak ditemukan."})
-                return
-            img_bytes, content_type = found
-            self._send_bytes(
-                200,
-                img_bytes,
-                content_type,
-                extra_headers=[("Cache-Control", "public, max-age=86400")],
-            )
+            self._serve_file_from(AVATAR_DIR, rel)
             return
 
         if path == "/api/me":
@@ -1128,9 +1117,6 @@ class PameranHandler(BaseHTTPRequestHandler):
                     except ValueError as exc:
                         self._send_json(400, {"error": str(exc)})
                         return
-                    except Exception as exc:
-                        self._send_json(502, {"error": f"Gagal menyimpan foto profil ke MinIO/storage: {exc}"})
-                        return
 
                 conn.execute(
                     "UPDATE users SET device_id = COALESCE(device_id, %s), avatar_path = %s WHERE id = %s",
@@ -1174,9 +1160,6 @@ class PameranHandler(BaseHTTPRequestHandler):
                     avatar_path = _save_avatar_file(nim, avatar_data)
                 except ValueError as exc:
                     self._send_json(400, {"error": str(exc)})
-                    return
-                except Exception as exc:
-                    self._send_json(502, {"error": f"Gagal menyimpan foto profil ke MinIO/storage: {exc}"})
                     return
 
                 try:
@@ -2455,13 +2438,7 @@ def run_server() -> None:
     scheduler.start()
 
     server = PameranHTTPServer((HOST, PORT), PameranHandler)
-    minio_cfg = get_minio_config()
-    storage_info = (
-        f"MinIO ({minio_cfg['endpoint']}/{minio_cfg['bucket']}/{minio_cfg['prefix']})"
-        if is_minio_enabled()
-        else f"Disk lokal ({AVATAR_DIR})"
-    )
-    print(f"ExpoQuest Server berjalan di http://localhost:{PORT} | Avatar Storage: {storage_info}")
+    print(f"ExpoQuest Server berjalan di http://localhost:{PORT}")
     print("Super Admin default: admin / admin123 | Dosen default: dosen1 / dosen123")
     try:
         server.serve_forever()
