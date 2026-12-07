@@ -30,6 +30,7 @@ from db import (
     close_pool,
     compute_live_ranking,
     ensure_ranking_snapshot,
+    generate_unique_url_slug,
     get_conn,
     get_exhibition_settings,
     get_qr_secret,
@@ -43,7 +44,12 @@ from db import (
     wib_now,
 )
 from qr import generate_qr_svg
-from ranking import analyze_sentiment_keywords, compute_local_ranking
+from ranking import (
+    analyze_sentiment_keywords,
+    compute_local_ranking,
+    count_unique_deep_reviews,
+    count_words,
+)
 
 try:
     from PIL import Image, ImageOps
@@ -96,20 +102,26 @@ def parse_and_verify_qr_input(
     require_dynamic: bool,
     now_ts: float | None = None,
 ) -> tuple[str, bool, str | None]:
-    """Extract stand_code and validate dynamic rotating QR token if required."""
+    """Extract stand_code or static url_slug from URL/text input."""
     cleaned = raw_code.strip()
     if "code=" in cleaned.lower():
         cleaned = parse_qs(urlparse(cleaned).query).get("code", [""])[0].strip()
+    elif "/r/" in cleaned.lower():
+        parsed_path = urlparse(cleaned).path or cleaned
+        idx = parsed_path.lower().find("/r/")
+        if idx >= 0:
+            cleaned = unquote(parsed_path[idx + 3 :]).strip().strip("/")
     elif "/s/" in cleaned.lower():
         parsed_path = urlparse(cleaned).path or cleaned
         idx = parsed_path.lower().find("/s/")
         if idx >= 0:
             cleaned = unquote(parsed_path[idx + 3 :]).strip().strip("/")
-    cleaned = cleaned.upper()
+    cleaned = cleaned.strip()
     if not cleaned:
-        return "", False, "Kode barcode stand wajib diisi."
+        return "", False, "Tautan atau kode kelompok wajib diisi."
 
-    parts = cleaned.split(".")
+    upper_cleaned = cleaned.upper()
+    parts = upper_cleaned.split(".")
     if len(parts) == 3 and parts[1].isdigit():
         stand_code, slot_str, sig = parts[0], parts[1], parts[2].lower()
         slot = int(slot_str)
@@ -129,14 +141,14 @@ def parse_and_verify_qr_input(
         return (
             stand_code,
             False,
-            "QR Code sudah kedaluwarsa. Silakan scan ulang QR terbaru dari layar HP tenan.",
+            "Token tautan sudah kedaluwarsa. Gunakan tautan unik statis kelompok.",
         )
 
     if require_dynamic:
         return (
-            cleaned,
+            upper_cleaned,
             False,
-            "Mode QR Dinamis aktif: silakan scan QR Code terbaru langsung dari layar HP tenan (kode manual tidak berlaku).",
+            "Mode dinamis aktif: gunakan token terbaru.",
         )
     return cleaned, True, None
 
@@ -181,11 +193,21 @@ def verify_scan_pass(
 
 def _normalize_category(raw: str) -> str:
     val = raw.strip().lower()
-    if "iot" in val:
-        return "IoT"
-    if "is" in val or "capstone" in val or "si" in val or "sistem" in val:
-        return "IS Capstone"
-    return "IS Capstone"
+    if "kelas c" in val or val == "c":
+        return "Kelas C"
+    if "kelas b" in val or val == "b":
+        return "Kelas B"
+    if "kelas a" in val or val == "a":
+        return "Kelas A"
+    return "Kelas A"
+
+
+def _normalize_session_number(raw: Any) -> int:
+    text = str(raw or "").strip().lower()
+    for s in ("1", "2", "3"):
+        if s in text:
+            return int(s)
+    return 1
 
 
 def _names_match_flexibly(registered_name: str, input_name: str) -> bool:
@@ -232,35 +254,65 @@ _ACCOUNT_IMPORT_HEADERS = [
     "password",
     "nama",
     "nip",
-    "kode_stand",
-    "nama_produk",
-    "kategori",
+    "kode_kelompok",
+    "judul_presentasi",
+    "kelas",
+    "sesi",
     "anggota",
     "deskripsi",
     "fitur_aplikasi",
-    "limit_pengguna",
     "pengguna_sasaran",
-    "zona",
-    "urutan_rute",
+    "urutan_tampil",
 ]
 
 _ACCOUNT_IMPORT_SAMPLES = [
     [
-        "tenan",
-        "tenan_demo",
-        "pass1234",
-        "Tim Inovasi Contoh",
+        "pj_kelas",
+        "pj_kelas_a",
+        "kelasA123",
+        "PJ Kelas A",
         "",
-        "STAND-05",
-        "SmartParking IoT",
-        "IoT",
-        "Andi, Budi, Citra",
-        "Sensor slot parkir pintar berbasis IoT dan dashboard web.",
-        "Deteksi slot real-time, Notifikasi penuh, Riwayat parkir",
-        "Maks 300 kendaraan/hari",
-        "Mahasiswa & Staf Kampus",
-        "Zona C - Parkiran",
-        5,
+        "",
+        "",
+        "Kelas A",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+    ],
+    [
+        "kelompok",
+        "klp_a01",
+        "klpA01123",
+        "Kelompok 1 Kelas A",
+        "",
+        "KLP-A01",
+        "Sistem Monitoring Belajar Adaptif",
+        "Kelas A",
+        1,
+        "Andi, Budi, Citra, Dina, Eko, Fajar, Gita, Hadi, Indah, Joko",
+        "Presentasi pembelajaran daring kelompok 1 Kelas A.",
+        "Dashboard materi, Kuis interaktif, Laporan progres",
+        "Mahasiswa & Dosen",
+        1,
+    ],
+    [
+        "kelompok",
+        "klp_a02",
+        "klpA02123",
+        "Kelompok 2 Kelas A",
+        "",
+        "KLP-A02",
+        "Aplikasi Manajemen Tugas Kuliah",
+        "Kelas A",
+        1,
+        "Kiki, Lala, Maman, Nina, Omar, Putri, Qori, Raka, Sari, Tono",
+        "Presentasi pembelajaran daring kelompok 2 Kelas A.",
+        "Kanban tugas, Pengingat tenggat, Kolaborasi tim",
+        "Mahasiswa",
+        2,
     ],
     [
         "dosen",
@@ -268,7 +320,6 @@ _ACCOUNT_IMPORT_SAMPLES = [
         "dosen123",
         "Dr. Budi Santoso, M.Kom.",
         "198203042010121002",
-        "",
         "",
         "",
         "",
@@ -419,141 +470,179 @@ def _compute_visitor_badges(
     visited_rows: list[dict[str, Any]],
     total_stands: int,
     has_pioneer_stand: bool = False,
+    has_shared: bool = False,
+    session_totals: dict[int, int] | None = None,
 ) -> list[dict[str, Any]]:
-    """Compute exactly 10 distinct exhibition badges (1-10 stars + IS Capstone/IoT + 40-stand scale)."""
+    """Compute the 10 streaming-presentation achievement badges (16 groups across 3 sessions)."""
     visited_count = len(visited_rows)
-    categories_visited = {
-        str(r.get("category") or "").strip().lower()
-        for r in visited_rows
-        if str(r.get("category") or "").strip()
-    }
-    has_is = "is capstone" in categories_visited
-    has_iot = "iot" in categories_visited
-    cross_count = int(has_is) + int(has_iot)
 
-    distinct_ratings = len({int(r["rating"]) for r in visited_rows})
-    has_perfect_ten = any(int(r["rating"]) == 10 for r in visited_rows)
-    reviews_50 = sum(1 for r in visited_rows if len(str(r.get("comment") or "").strip()) >= 50)
-    deep_sentiment_reviews = sum(
-        1
-        for r in visited_rows
-        if len(str(r.get("comment") or "").strip()) >= 70
-        and (int(r.get("pos_count") or 0) + int(r.get("neg_count") or 0)) >= 1
+    session_visited: dict[int, int] = {1: 0, 2: 0, 3: 0}
+    for r in visited_rows:
+        s_num = int(r.get("session_number") or 1)
+        if s_num in session_visited:
+            session_visited[s_num] += 1
+        else:
+            session_visited[s_num] = 1
+
+    sess_totals = session_totals or {1: 0, 2: 0, 3: 0}
+
+    # Chronological comments for deterministic anti-copy-paste uniqueness check
+    chrono_rows = sorted(
+        visited_rows,
+        key=lambda r: (str(r.get("reviewed_at") or ""), int(r.get("review_id") or 0)),
     )
+    comments_chrono = [str(r.get("comment") or "").strip() for r in chrono_rows]
+    deep_word_reviews = sum(1 for c in comments_chrono if count_words(c) >= 12)
+    unique_deep_reviews = count_unique_deep_reviews(comments_chrono, min_words=12)
+
     pioneer_hit = has_pioneer_stand or any(bool(r.get("is_pioneer_stand")) for r in visited_rows)
 
-    target_all = total_stands if total_stands > 0 else 40
+    target_all = total_stands if total_stands > 0 else 16
+    halfway_target = 8 if (total_stands == 0 or total_stands >= 8) else max(1, (total_stands + 1) // 2)
+
+    # Maraton 1 Sesi: any session (1, 2, or 3) where all groups in that session are reviewed
+    marathon_unlocked = any(
+        sess_totals.get(s, 0) > 0 and session_visited.get(s, 0) >= sess_totals[s]
+        for s in (1, 2, 3)
+    )
+    best_s = 1
+    best_ratio = -1.0
+    for s in (1, 2, 3):
+        tot_s = sess_totals.get(s, 0)
+        vis_s = session_visited.get(s, 0)
+        ratio = (vis_s / tot_s) if tot_s > 0 else 0.0
+        if tot_s > 0 and (ratio > best_ratio or (ratio == best_ratio and vis_s > session_visited.get(best_s, 0))):
+            best_ratio = ratio
+            best_s = s
+    if marathon_unlocked:
+        for s in (1, 2, 3):
+            if sess_totals.get(s, 0) > 0 and session_visited.get(s, 0) >= sess_totals[s]:
+                marathon_progress = f"{session_visited[s]}/{sess_totals[s]} (Sesi {s} tuntas)"
+                break
+    elif sess_totals.get(best_s, 0) > 0:
+        marathon_progress = f"{session_visited.get(best_s, 0)}/{sess_totals[best_s]} (Sesi {best_s})"
+    else:
+        marathon_progress = "Belum ada kelompok di sesi"
+
+    sesi_hit_count = sum(1 for s in (1, 2, 3) if session_visited.get(s, 0) >= 1)
+    share_unlocked = bool(has_shared) and visited_count >= 3
+    if share_unlocked:
+        share_progress = "Kartu sudah dibagikan!"
+    elif visited_count >= 3:
+        share_progress = "Siap! Klik Bagikan Kartu"
+    else:
+        share_progress = f"{visited_count}/3 ulasan dulu"
 
     return [
         {
-            "id": "first_step",
-            "name": "Langkah Pertama",
+            "id": "first_reviewer",
+            "name": "Pengulas Pertama",
             "icon": "compass",
             "category": "Eksplorasi",
             "points": 10,
-            "desc": "Kunjungi & nilai 1 stand tenan pertama.",
-            "how_to": "Scan QR stand terdekat lalu kirim rating bintang (1–10) dan ulasan.",
-            "progress": f"{min(visited_count, 1)}/1 stand",
+            "desc": "Selesaikan ulasan pertamamu pada 1 kelompok.",
+            "how_to": "Buka salah satu tautan unik kelompok lalu kirim rating (1–10) dan ulasan.",
+            "progress": f"{min(visited_count, 1)}/1 kelompok",
             "unlocked": visited_count >= 1,
         },
         {
-            "id": "local_unlocker",
-            "name": "Kurator 10 Tenan",
+            "id": "streaming_ambassador",
+            "name": "Duta Streaming",
+            "icon": "share",
+            "category": "Social Sharing",
+            "points": 15,
+            "desc": "Bagikan Kartu Pencapaian untuk pertama kalinya (setelah min. 3 ulasan).",
+            "how_to": "Kumpulkan minimal 3 ulasan kelompok lalu klik tombol Bagikan Kartu.",
+            "progress": share_progress,
+            "unlocked": share_unlocked,
+        },
+        {
+            "id": "fast_pioneer",
+            "name": "Pionir Cepat",
             "icon": "zap",
-            "category": "Ranking Lokal",
-            "points": 30,
-            "desc": "Kunjungi minimal 10 tenan untuk membuka Ranking Lokal personal!",
-            "how_to": "Lanjutkan eksplorasi hingga 10 tenan berbeda untuk mengaktifkan Ranking Lokal personal.",
-            "progress": f"{min(visited_count, 10)}/10 tenan",
-            "unlocked": visited_count >= 10,
-        },
-        {
-            "id": "halfway_hero",
-            "name": "Separuh Pameran",
-            "icon": "route",
-            "category": "Eksplorasi",
-            "points": 50,
-            "desc": "Menjelajahi minimal 20 stand dari pameran.",
-            "how_to": "Ikuti rute rekomendasi Zona A hingga Zona B sampai 20 stand.",
-            "progress": f"{min(visited_count, 20)}/20 stand",
-            "unlocked": visited_count >= 20,
-        },
-        {
-            "id": "exhibition_champion",
-            "name": "Penakluk 40 Stand",
-            "icon": "award",
-            "category": "Eksplorasi",
-            "points": 100,
-            "desc": f"Menilai seluruh {target_all} stand tenan pameran!",
-            "how_to": "Selesaikan penilaian pada seluruh stand IS Capstone dan IoT.",
-            "progress": f"{visited_count}/{target_all} stand",
-            "unlocked": total_stands > 0 and visited_count >= total_stands,
-        },
-        {
-            "id": "cross_category",
-            "name": "Lintas Kategori IS & IoT",
-            "icon": "layers",
-            "category": "Keberagaman",
-            "points": 25,
-            "desc": "Menilai minimal 1 tenan IS Capstone dan 1 tenan IoT.",
-            "how_to": "Pastikan Anda mencoba kedua kategori (IS Capstone dan IoT).",
-            "progress": f"{cross_count}/2 kategori",
-            "unlocked": has_is and has_iot,
+            "category": "Antusiasme",
+            "points": 20,
+            "desc": "Masuk dalam 5 pengulas pertama pada salah satu kelompok.",
+            "how_to": "Segera buka tautan kelompok saat presentasi dimulai dan kirim ulasan.",
+            "progress": "Berhasil jadi 5 pengulas pertama!" if pioneer_hit else "Jadi 5 pengulas pertama di 1 kelompok",
+            "unlocked": pioneer_hit,
         },
         {
             "id": "critical_reviewer",
             "name": "Pengulas Kritis",
             "icon": "edit",
-            "category": "Kualitas Ulasan",
+            "category": "Kualitas (Tier 1)",
             "points": 25,
-            "desc": "Tulis kritik/saran mendalam (≥70 karakter) berisi kata kunci positif/negatif.",
-            "how_to": "Jelaskan kelebihan atau kekurangan fitur produk minimal 70 karakter.",
-            "progress": f"{min(deep_sentiment_reviews, 1)}/1 ulasan kritis",
-            "unlocked": deep_sentiment_reviews >= 1,
+            "desc": "Tulis 1 ulasan mendalam (minimal 12 kata).",
+            "how_to": "Tuliskan kelebihan presentasi serta saran perbaikan minimal 12 kata di kolom ulasan.",
+            "progress": f"{min(deep_word_reviews, 1)}/1 ulasan (≥12 kata)",
+            "unlocked": deep_word_reviews >= 1,
         },
         {
-            "id": "expo_journalist",
-            "name": "Jurnalis Pameran",
-            "icon": "file",
-            "category": "Kualitas Ulasan",
-            "points": 40,
-            "desc": "Menulis minimal 5 ulasan konstruktif (masing-masing ≥50 karakter).",
-            "how_to": "Berikan masukan bermutu di 5 stand berbeda.",
-            "progress": f"{min(reviews_50, 5)}/5 ulasan",
-            "unlocked": reviews_50 >= 5,
-        },
-        {
-            "id": "perfect_ten",
-            "name": "Bintang Sepuluh (10/10)",
+            "id": "stay_till_end",
+            "name": "Setia Sampai Akhir",
             "icon": "star",
-            "category": "Apresiasi",
-            "points": 20,
-            "desc": "Memberikan rating sempurna 10/10 bintang untuk produk favorit!",
-            "how_to": "Temukan produk favorit terbaik lalu beri rating 10 bintang.",
-            "progress": "1/1 rating 10/10" if has_perfect_ten else "0/1 rating 10/10",
-            "unlocked": has_perfect_ten,
-        },
-        {
-            "id": "objective_curator",
-            "name": "Penilai Objektif",
-            "icon": "sliders",
-            "category": "Gaya Penilaian",
+            "category": "Retensi Sesi",
             "points": 25,
-            "desc": "Memberi penilaian variatif (minimal 3 angka rating berbeda).",
-            "how_to": "Nilai setiap stand secara objektif sesuai kualitas produknya.",
-            "progress": f"{min(distinct_ratings, 3)}/3 variasi skor",
-            "unlocked": distinct_ratings >= 3,
+            "desc": "Ulas minimal 2 kelompok di Sesi 3 (sesi penutup).",
+            "how_to": "Ikuti streaming hingga Sesi 3 dan nilai minimal 2 kelompok pada sesi tersebut.",
+            "progress": f"{min(session_visited.get(3, 0), 2)}/2 kelompok Sesi 3",
+            "unlocked": session_visited.get(3, 0) >= 2,
         },
         {
-            "id": "hidden_gem_hunter",
-            "name": "Pemburu Stand Baru",
-            "icon": "sparkles",
-            "category": "Spesial",
+            "id": "single_session_marathon",
+            "name": "Maraton 1 Sesi",
+            "icon": "layers",
+            "category": "Fokus Sesi",
             "points": 30,
-            "desc": "Menjadi salah satu dari 3 penilai pertama pada sebuah stand.",
-            "how_to": "Kunjungi stand yang masih sepi pada rute rekomendasi.",
-            "progress": "Berhasil mendukung stand awal!" if pioneer_hit else "Jadi 3 penilai pertama di 1 stand",
-            "unlocked": pioneer_hit,
+            "desc": "Ulas seluruh kelompok dalam satu sesi penuh tanpa terlewat (Sesi 1, 2, atau 3).",
+            "how_to": "Pilih salah satu sesi penuh lalu selesaikan ulasan untuk semua kelompok di sesi itu.",
+            "progress": marathon_progress,
+            "unlocked": marathon_unlocked,
+        },
+        {
+            "id": "halfway_explorer",
+            "name": "Penjelajah Separuh Jalan",
+            "icon": "route",
+            "category": "Milestone 50%",
+            "points": 40,
+            "desc": f"Ulas {halfway_target} dari {target_all} kelompok (sekaligus membuka Ranking Personal).",
+            "how_to": f"Lanjutkan memberi penilaian hingga {halfway_target} kelompok berbeda.",
+            "progress": f"{min(visited_count, halfway_target)}/{halfway_target} kelompok",
+            "unlocked": visited_count >= halfway_target,
+        },
+        {
+            "id": "review_curator",
+            "name": "Kurator Ulasan",
+            "icon": "file",
+            "category": "Kualitas (Tier 2)",
+            "points": 45,
+            "desc": "Tulis 5 ulasan mendalam yang unik (masing-masing ≥12 kata, tidak copy-paste).",
+            "how_to": "Berikan ulasan orisinal minimal 12 kata di 5 kelompok berbeda tanpa menjiplak ulasan sebelumnya.",
+            "progress": f"{min(unique_deep_reviews, 5)}/5 ulasan unik",
+            "unlocked": unique_deep_reviews >= 5,
+        },
+        {
+            "id": "three_session_warrior",
+            "name": "Pejuang 3 Sesi",
+            "icon": "sliders",
+            "category": "Konsistensi",
+            "points": 45,
+            "desc": "Kirim minimal 1 ulasan di Sesi 1, Sesi 2, dan Sesi 3 sesuai jadwal sesi.",
+            "how_to": "Pastikan Anda menyimak dan menilai minimal 1 kelompok di setiap sesi (Sesi 1, 2, dan 3).",
+            "progress": f"{sesi_hit_count}/3 sesi diikuti",
+            "unlocked": all(session_visited.get(s, 0) >= 1 for s in (1, 2, 3)),
+        },
+        {
+            "id": "conqueror_16",
+            "name": f"Penakluk {target_all} Kelompok",
+            "icon": "award",
+            "category": "Mastery",
+            "points": 100,
+            "desc": f"Ulas seluruh {target_all} kelompok yang presentasi!",
+            "how_to": f"Tuntaskan penilaian untuk semua {target_all} kelompok dari Kelas A, Kelas B, dan Kelas C.",
+            "progress": f"{visited_count}/{target_all} kelompok",
+            "unlocked": total_stands > 0 and visited_count >= total_stands,
         },
     ]
 
@@ -564,69 +653,52 @@ def _compute_recommendations(
     badges: list[dict[str, Any]],
     settings: dict[str, Any],
 ) -> dict[str, Any]:
-    """Recommend next tenant route and badges based on exhibition time & unvisited stands."""
+    """Recommend next presentation groups and badges based on sessions & unreviewed groups."""
     visited_ids = {int(r["product_id"]) for r in visited_rows}
-    categories_visited = {
-        str(r.get("category") or "").strip().lower() for r in visited_rows
-    }
+    session_visited: dict[int, int] = {1: 0, 2: 0, 3: 0}
+    for r in visited_rows:
+        s_num = int(r.get("session_number") or 1)
+        session_visited[s_num] = session_visited.get(s_num, 0) + 1
 
     unvisited = conn.execute(
         """
         SELECT
-            p.id, p.stand_code, p.product_name, p.category, p.zone, p.route_order,
-            p.badge_icon, COUNT(r.id) AS review_count
+            p.id, p.stand_code, p.url_slug, p.product_name, p.category,
+            p.session_number, p.route_order, p.badge_icon, COUNT(r.id) AS review_count
         FROM products p
         LEFT JOIN reviews r ON r.product_id = p.id
         GROUP BY p.id
-        ORDER BY p.route_order ASC, review_count ASC, p.stand_code ASC
+        ORDER BY p.session_number ASC, p.route_order ASC, review_count ASC, p.stand_code ASC
         """
     ).fetchall()
 
     candidates = [s for s in unvisited if int(s["id"]) not in visited_ids]
+    time_context = (
+        f"Streaming Presentasi Online 3 Sesi • Jadwal referensi {settings['start_time']}–{settings['end_time']} WIB."
+    )
 
-    # Time context in WIB
-    now_wib = wib_now()
-    end_h, end_m = map(int, settings["end_time"].split(":"))
-    end_dt = now_wib.replace(hour=end_h, minute=end_m, second=0, microsecond=0)
-    remaining_mins = int((end_dt - now_wib).total_seconds() // 60)
-
-    if settings.get("enforce_schedule"):
-        if remaining_mins <= 0:
-            time_context = f"Jam pameran berakhir pada {settings['end_time']} WIB."
-        elif remaining_mins <= 45:
-            time_context = f"Waktu tersisa {remaining_mins} menit — fokus rute terdekat & target lencana cepat!"
-        else:
-            hrs, mins = divmod(remaining_mins, 60)
-            time_context = f"Sisa waktu pameran ~{hrs} jam {mins} menit (tutup {settings['end_time']} WIB)."
-    else:
-        time_context = f"Rekomendasi rute optimal berdasarkan urutan stand & kategori (jam referensi {settings['start_time']}–{settings['end_time']} WIB)."
-
-    # Prioritize missing category (IS Capstone vs IoT), pioneer opportunities (<3 reviews), and route_order
-    need_iot = "iot" not in categories_visited
-    need_is = "is capstone" not in categories_visited
-
-    def route_priority(stand: dict[str, Any]) -> tuple[int, int, int]:
-        cat = str(stand["category"]).lower()
-        cat_boost = 0 if ((need_iot and cat == "iot") or (need_is and cat == "is capstone")) else 1
-        pioneer_boost = 0 if int(stand["review_count"]) < 3 else 1
-        if settings.get("enforce_schedule") and 0 < remaining_mins <= 45:
-            return (int(stand["route_order"]), cat_boost, pioneer_boost)
-        return (cat_boost, pioneer_boost, int(stand["route_order"]))
+    def route_priority(stand: dict[str, Any]) -> tuple[int, int, int, int]:
+        s_num = int(stand.get("session_number") or 1)
+        need_session_boost = 0 if session_visited.get(s_num, 0) == 0 else 1
+        pioneer_boost = 0 if int(stand["review_count"]) < 5 else 1
+        return (need_session_boost, pioneer_boost, s_num, int(stand["route_order"]))
 
     candidates.sort(key=route_priority)
     recommended_route = []
-    for s in candidates[:3]:
-        reasons = [f"Urutan rute #{s['route_order']} ({s['zone']})"]
-        if (need_iot and s["category"] == "IoT") or (need_is and s["category"] == "IS Capstone"):
-            reasons.append(f"Lengkapi lencana Lintas Kategori ({s['category']})")
-        if int(s["review_count"]) < 3:
-            reasons.append("Peluang lencana Pemburu Stand Baru")
+    for s in candidates[:4]:
+        s_num = int(s.get("session_number") or 1)
+        reasons = [f"Sesi {s_num} • {s['category']}"]
+        if session_visited.get(s_num, 0) == 0:
+            reasons.append(f"Lengkapi lencana Pejuang 3 Sesi (Sesi {s_num})")
+        if int(s["review_count"]) < 5:
+            reasons.append(f"Peluang Pionir Cepat ({s['review_count']}/5 pengulas)")
         recommended_route.append(
             {
                 "stand_code": s["stand_code"],
+                "url_slug": s.get("url_slug") or s["stand_code"],
                 "product_name": s["product_name"],
                 "category": s["category"],
-                "zone": s["zone"],
+                "session_number": s_num,
                 "route_order": int(s["route_order"]),
                 "badge_icon": s["badge_icon"],
                 "review_count": int(s["review_count"]),
@@ -767,7 +839,7 @@ class PameranHandler(BaseHTTPRequestHandler):
             row = conn.execute(
                 """
                 SELECT u.id, u.role, u.username, u.nama, u.nim, u.nip,
-                       u.fakultas, u.prodi, u.avatar_path, s.expires_at
+                       u.assigned_class, u.fakultas, u.prodi, u.avatar_path, s.expires_at
                 FROM sessions s
                 JOIN users u ON u.id = s.user_id
                 WHERE s.token = %s
@@ -786,6 +858,7 @@ class PameranHandler(BaseHTTPRequestHandler):
                 "nama": row["nama"],
                 "nim": row["nim"],
                 "nip": row["nip"],
+                "assigned_class": row["assigned_class"],
                 "fakultas": row["fakultas"],
                 "prodi": row["prodi"],
                 "avatar_url": row["avatar_path"],
@@ -873,7 +946,7 @@ class PameranHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/ranking":
-            user = self._require_role("visitor", "owner", "admin", "dosen")
+            user = self._require_role("visitor", "owner", "pj_kelas", "admin", "dosen")
             if user:
                 snapshot = ensure_ranking_snapshot(force=False)
                 self._send_json(200, snapshot)
@@ -888,7 +961,7 @@ class PameranHandler(BaseHTTPRequestHandler):
         if path == "/api/visitor/stand":
             user = self._require_role("visitor")
             if user:
-                code = (query.get("code", [""])[0] or "").strip().upper()
+                code = (query.get("code", [""])[0] or "").strip()
                 self._handle_visitor_stand_lookup(user, code)
             return
 
@@ -916,6 +989,12 @@ class PameranHandler(BaseHTTPRequestHandler):
                 base_url = (query.get("base_url", [""])[0] or "").strip()
                 download = query.get("download", ["0"])[0] == "1"
                 self._handle_owner_qr(user, base_url, download)
+            return
+
+        if path == "/api/pj/dashboard":
+            user = self._require_role("pj_kelas")
+            if user:
+                self._handle_pj_dashboard(user, query)
             return
 
         if path == "/api/admin/overview":
@@ -968,15 +1047,16 @@ class PameranHandler(BaseHTTPRequestHandler):
                 self._handle_stand_qr_svg(stand_code, base_url, download=False)
             return
 
-        if path.startswith("/s/"):
-            code_token = unquote(path[3:]).strip().strip("/")
+        if path.startswith("/r/") or path.startswith("/s/"):
+            prefix_len = 3
+            code_token = unquote(path[prefix_len:]).strip().strip("/")
             self.send_response(302)
             self.send_header("Location", "/visitor.html")
             self.send_header("Cache-Control", "no-store")
             if code_token:
                 self.send_header(
                     "Set-Cookie",
-                    f"{PENDING_SCAN_COOKIE}={quote(code_token, safe='.')}; Path=/; HttpOnly; SameSite=Lax; Max-Age=180",
+                    f"{PENDING_SCAN_COOKIE}={quote(code_token, safe='.-_')}; Path=/; HttpOnly; SameSite=Lax; Max-Age=300",
                 )
             self.end_headers()
             return
@@ -990,10 +1070,14 @@ class PameranHandler(BaseHTTPRequestHandler):
             "/visitor/login/": "/visitor-login.html",
             "/owner/login": "/owner-login.html",
             "/owner/login/": "/owner-login.html",
+            "/pj/login": "/pj-login.html",
+            "/pj/login/": "/pj-login.html",
             "/admin/login": "/admin-login.html",
             "/admin/login/": "/admin-login.html",
             "/owner": "/owner.html",
             "/owner/": "/owner.html",
+            "/pj": "/pj.html",
+            "/pj/": "/pj.html",
             "/admin": "/admin.html",
             "/admin/": "/admin.html",
             "/visitor": "/visitor.html",
@@ -1019,6 +1103,10 @@ class PameranHandler(BaseHTTPRequestHandler):
             self._handle_owner_login()
             return
 
+        if path == "/api/pj/login":
+            self._handle_pj_login()
+            return
+
         if path == "/api/admin/login":
             self._handle_admin_login()
             return
@@ -1031,6 +1119,24 @@ class PameranHandler(BaseHTTPRequestHandler):
             user = self._require_role("visitor")
             if user and self._require_open_schedule():
                 self._handle_visitor_review(user)
+            return
+
+        if path == "/api/visitor/share":
+            user = self._require_role("visitor")
+            if user:
+                self._handle_visitor_share(user)
+            return
+
+        if path == "/api/owner/groups":
+            user = self._require_role("owner", "pj_kelas", "admin")
+            if user:
+                self._send_json(403, {"error": "Penambahan kelompok hanya dapat dilakukan oleh PJ Kelas atau Admin."})
+            return
+
+        if path == "/api/pj/groups":
+            user = self._require_role("pj_kelas")
+            if user:
+                self._handle_pj_create_group(user)
             return
 
         if path == "/api/visitor/decode-qr":
@@ -1066,9 +1172,66 @@ class PameranHandler(BaseHTTPRequestHandler):
 
         self._send_json(404, {"error": "Endpoint API tidak ditemukan."})
 
+    def do_PUT(self) -> None:
+        parsed = urlparse(self.path)
+        path = parsed.path
+        if path.startswith("/api/owner/groups/"):
+            user = self._require_role("owner")
+            if not user:
+                return
+            if not self._require_open_schedule():
+                return
+            raw_id = path.removeprefix("/api/owner/groups/").strip()
+            if not raw_id.isdigit():
+                self._send_json(400, {"error": "ID kelompok tidak valid."})
+                return
+            self._handle_owner_update_group(user, int(raw_id))
+            return
+
+        if path.startswith("/api/pj/groups/"):
+            user = self._require_role("pj_kelas")
+            if not user:
+                return
+            raw_id = path.removeprefix("/api/pj/groups/").strip()
+            if not raw_id.isdigit():
+                self._send_json(400, {"error": "ID kelompok tidak valid."})
+                return
+            self._handle_pj_update_group(user, int(raw_id))
+            return
+
+        self._send_json(404, {"error": "Endpoint API tidak ditemukan."})
+
     def do_DELETE(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
+        if path.startswith("/api/owner/groups/"):
+            user = self._require_role("owner", "pj_kelas", "admin")
+            if user:
+                self._send_json(403, {"error": "Penghapusan kelompok hanya dapat dilakukan oleh PJ Kelas atau Admin."})
+            return
+
+        if path.startswith("/api/pj/groups/"):
+            user = self._require_role("pj_kelas")
+            if not user:
+                return
+            raw_id = path.removeprefix("/api/pj/groups/").strip()
+            if not raw_id.isdigit():
+                self._send_json(400, {"error": "ID kelompok tidak valid."})
+                return
+            self._handle_pj_delete_group(user, int(raw_id))
+            return
+
+        if path.startswith("/api/admin/groups/"):
+            user = self._require_role("admin")
+            if not user:
+                return
+            raw_id = path.removeprefix("/api/admin/groups/").strip()
+            if not raw_id.isdigit():
+                self._send_json(400, {"error": "ID kelompok tidak valid."})
+                return
+            self._handle_admin_delete_group(int(raw_id))
+            return
+
         if path.startswith("/api/admin/owners/"):
             user = self._require_role("admin")
             if not user:
@@ -1250,7 +1413,7 @@ class PameranHandler(BaseHTTPRequestHandler):
         )
 
     def _handle_owner_login(self) -> None:
-        """Password-protected login for tenants (owners) subject to exhibition schedule."""
+        """Password-protected login for presentation groups (owners) subject to exhibition schedule."""
         if not self._require_open_schedule():
             return
 
@@ -1276,19 +1439,62 @@ class PameranHandler(BaseHTTPRequestHandler):
             ).fetchone()
 
         if row is None or not verify_password(password, row["password_hash"], row["password_salt"]):
-            self._send_json(401, {"error": "Username atau password tenan salah."})
+            self._send_json(401, {"error": "Username atau password kelompok salah."})
             return
 
         cookie_header = self._create_session_cookie(row["id"])
         self._send_json(
             200,
             {
-                "message": "Login tenan berhasil.",
+                "message": "Login kelompok berhasil.",
                 "user": {
                     "id": row["id"],
                     "role": row["role"],
                     "username": row["username"],
                     "nama": row["nama"],
+                },
+            },
+            extra_headers=[cookie_header],
+        )
+
+    def _handle_pj_login(self) -> None:
+        """Password-protected login for PJ Kelas (class coordinators below Admin)."""
+        data = self._read_json_body()
+        if data is None:
+            return
+
+        username = str(data.get("username", "")).strip()
+        password = str(data.get("password", "")).strip()
+        if not username or not password:
+            self._send_json(400, {"error": "Username dan password wajib diisi."})
+            return
+
+        with get_conn() as conn:
+            row = conn.execute(
+                """
+                SELECT id, role, username, password_hash, password_salt, nama, assigned_class
+                FROM users
+                WHERE LOWER(username) = LOWER(%s) AND role = 'pj_kelas'
+                LIMIT 1
+                """,
+                (username,),
+            ).fetchone()
+
+        if row is None or not verify_password(password, row["password_hash"], row["password_salt"]):
+            self._send_json(401, {"error": "Username atau password PJ Kelas salah."})
+            return
+
+        cookie_header = self._create_session_cookie(row["id"])
+        self._send_json(
+            200,
+            {
+                "message": "Login PJ Kelas berhasil.",
+                "user": {
+                    "id": row["id"],
+                    "role": row["role"],
+                    "username": row["username"],
+                    "nama": row["nama"],
+                    "assigned_class": row["assigned_class"] or "Kelas A",
                 },
             },
             extra_headers=[cookie_header],
@@ -1363,7 +1569,14 @@ class PameranHandler(BaseHTTPRequestHandler):
 
         is_open, schedule_msg = check_exhibition_open(settings)
         total_stands = int(stats_row["total_stands"]) if stats_row else 0
-        badge_catalog = _compute_visitor_badges([], total_stands, has_pioneer_stand=False)
+        with get_conn() as conn:
+            sess_rows = conn.execute(
+                "SELECT session_number, COUNT(*) AS cnt FROM products GROUP BY session_number"
+            ).fetchall()
+        session_totals = {int(r["session_number"] or 1): int(r["cnt"]) for r in sess_rows}
+        badge_catalog = _compute_visitor_badges(
+            [], total_stands, has_pioneer_stand=False, has_shared=False, session_totals=session_totals
+        )
 
         self._send_json(
             200,
@@ -1402,13 +1615,23 @@ class PameranHandler(BaseHTTPRequestHandler):
         stats = conn.execute("SELECT COUNT(*) AS total_stands FROM products").fetchone()
         total_stands = int(stats["total_stands"]) if stats else 0
 
+        user_row = conn.execute("SELECT has_shared FROM users WHERE id = %s", (visitor_id,)).fetchone()
+        has_shared = bool(user_row.get("has_shared")) if user_row else False
+
+        sess_rows = conn.execute(
+            "SELECT session_number, COUNT(*) AS cnt FROM products GROUP BY session_number"
+        ).fetchall()
+        session_totals = {int(r["session_number"] or 1): int(r["cnt"]) for r in sess_rows}
+
         visited_rows = conn.execute(
             """
             SELECT
                 p.id AS product_id,
                 p.stand_code,
+                p.url_slug,
                 p.product_name,
                 p.category,
+                p.session_number,
                 p.badge_icon,
                 r.id AS review_id,
                 r.rating,
@@ -1421,7 +1644,7 @@ class PameranHandler(BaseHTTPRequestHandler):
                 (
                     SELECT COUNT(*) FROM reviews r2
                     WHERE r2.product_id = r.product_id AND r2.id <= r.id
-                ) <= 3 AS is_pioneer_stand
+                ) <= 5 AS is_pioneer_stand
             FROM reviews r
             JOIN products p ON p.id = r.product_id
             WHERE r.visitor_id = %s
@@ -1431,7 +1654,13 @@ class PameranHandler(BaseHTTPRequestHandler):
         ).fetchall()
 
         has_pioneer_stand = any(bool(r["is_pioneer_stand"]) for r in visited_rows)
-        badges = _compute_visitor_badges(visited_rows, total_stands, has_pioneer_stand=has_pioneer_stand)
+        badges = _compute_visitor_badges(
+            visited_rows,
+            total_stands,
+            has_pioneer_stand=has_pioneer_stand,
+            has_shared=has_shared,
+            session_totals=session_totals,
+        )
         total_points = sum(b["points"] for b in badges if b["unlocked"])
         return visited_rows, total_stands, badges, total_points
 
@@ -1443,19 +1672,57 @@ class PameranHandler(BaseHTTPRequestHandler):
             settings = get_exhibition_settings(conn)
             recommendations = _compute_recommendations(conn, visited_rows, badges, settings)
             docs, _ = load_stand_documents(conn)
+            all_groups = conn.execute(
+                """
+                SELECT
+                    p.id AS product_id,
+                    p.stand_code,
+                    p.url_slug,
+                    p.product_name,
+                    p.category,
+                    p.session_number,
+                    p.members,
+                    u.nama AS owner_name,
+                    COUNT(r.id) AS review_count
+                FROM products p
+                JOIN users u ON u.id = p.owner_id
+                LEFT JOIN reviews r ON r.product_id = p.id
+                GROUP BY p.id, u.nama
+                ORDER BY p.session_number ASC, p.category ASC, p.route_order ASC, p.id ASC
+                """
+            ).fetchall()
 
         visitor_reviews_for_local = [
             {"product_id": r["product_id"], "rating": r["rating"], "comment": r["comment"]}
             for r in visited_rows
         ]
-        local_ranking = compute_local_ranking(docs, visitor_reviews_for_local, min_stands=10)
+        local_ranking = compute_local_ranking(docs, visitor_reviews_for_local, min_stands=8)
+        visited_ids = {int(r["product_id"]) for r in visited_rows}
+
+        groups_list = [
+            {
+                "product_id": int(g["product_id"]),
+                "stand_code": g["stand_code"],
+                "url_slug": g.get("url_slug") or g["stand_code"],
+                "product_name": g["product_name"],
+                "category": g["category"],
+                "session_number": int(g.get("session_number") or 1),
+                "members": g.get("members") or "",
+                "owner_name": g["owner_name"],
+                "review_count": int(g["review_count"]),
+                "already_reviewed": int(g["product_id"]) in visited_ids,
+            }
+            for g in all_groups
+        ]
 
         reviews = [
             {
                 "product_id": r["product_id"],
                 "stand_code": r["stand_code"],
+                "url_slug": r.get("url_slug") or r["stand_code"],
                 "product_name": r["product_name"],
                 "category": r["category"],
+                "session_number": int(r.get("session_number") or 1),
                 "badge_icon": r["badge_icon"],
                 "rating": int(r["rating"]),
                 "comment": r["comment"],
@@ -1476,6 +1743,7 @@ class PameranHandler(BaseHTTPRequestHandler):
                 "badges": badges,
                 "recommendations": recommendations,
                 "local_ranking": local_ranking,
+                "groups": groups_list,
                 "reviews": reviews,
             },
         )
@@ -1484,26 +1752,28 @@ class PameranHandler(BaseHTTPRequestHandler):
         with get_conn() as conn:
             settings = get_exhibition_settings(conn)
             secret = get_qr_secret(conn)
-            require_dyn = settings.get("require_dynamic_qr", True)
+            require_dyn = settings.get("require_dynamic_qr", False)
 
-            stand_code, qr_valid, qr_err = parse_and_verify_qr_input(raw_code, secret, require_dyn)
-            if not stand_code:
-                self._send_json(400, {"error": qr_err or "Kode barcode stand wajib diisi."})
+            lookup_code, qr_valid, qr_err = parse_and_verify_qr_input(raw_code, secret, require_dyn)
+            if not lookup_code:
+                self._send_json(400, {"error": qr_err or "Tautan atau kode kelompok wajib diisi."})
                 return
 
             product = conn.execute(
                 """
-                SELECT p.id, p.stand_code, p.product_name, p.category, p.members, p.description,
+                SELECT p.id, p.stand_code, p.url_slug, p.product_name, p.category,
+                       p.session_number, p.members, p.description,
                        p.features, p.user_limit, p.target_users, p.zone, p.badge_icon,
                        u.nama AS owner_name
                 FROM products p
                 JOIN users u ON u.id = p.owner_id
-                WHERE UPPER(p.stand_code) = %s
+                WHERE LOWER(p.url_slug) = LOWER(%s) OR UPPER(p.stand_code) = UPPER(%s)
+                LIMIT 1
                 """,
-                (stand_code,),
+                (lookup_code, lookup_code),
             ).fetchone()
             if product is None:
-                self._send_json(404, {"error": f"Stand dengan kode '{stand_code}' tidak ditemukan."})
+                self._send_json(404, {"error": f"Kelompok dengan tautan/kode '{lookup_code}' tidak ditemukan."})
                 return
 
             existing = conn.execute(
@@ -1515,7 +1785,7 @@ class PameranHandler(BaseHTTPRequestHandler):
             ).fetchone()
 
         if not qr_valid:
-            self._send_json(403, {"error": qr_err or "QR Code tidak valid atau sudah kedaluwarsa."})
+            self._send_json(403, {"error": qr_err or "Tautan tidak valid atau sudah kedaluwarsa."})
             return
 
         scan_pass = issue_scan_pass(user["id"], product["stand_code"], secret) if existing is None else None
@@ -1546,7 +1816,7 @@ class PameranHandler(BaseHTTPRequestHandler):
         if data is None:
             return
 
-        stand_code = str(data.get("stand_code", "")).strip().upper()
+        stand_code = str(data.get("stand_code", "")).strip()
         scan_pass = str(data.get("scan_pass", "")).strip()
         qr_token = str(data.get("qr_token", "")).strip()
         comment = str(data.get("comment", "")).strip()
@@ -1556,7 +1826,7 @@ class PameranHandler(BaseHTTPRequestHandler):
             rating = 0
 
         if not stand_code:
-            self._send_json(400, {"error": "Kode stand tidak boleh kosong."})
+            self._send_json(400, {"error": "Kode kelompok tidak boleh kosong."})
             return
         if rating < 1 or rating > 10:
             self._send_json(400, {"error": "Rating harus antara 1 sampai 10 bintang."})
@@ -1569,24 +1839,29 @@ class PameranHandler(BaseHTTPRequestHandler):
 
         with get_conn() as conn:
             settings = get_exhibition_settings(conn)
-            if settings.get("require_dynamic_qr", True):
+            if settings.get("require_dynamic_qr", False):
                 secret = get_qr_secret(conn)
                 pass_ok = bool(scan_pass) and verify_scan_pass(scan_pass, user["id"], stand_code, secret)
                 if not pass_ok:
                     parsed_code, qr_ok, qr_err = parse_and_verify_qr_input(qr_token, secret, True)
-                    if not (qr_ok and parsed_code == stand_code):
+                    if not (qr_ok and parsed_code.upper() == stand_code.upper()):
                         self._send_json(
                             403,
-                            {"error": qr_err or "Sesi scan QR kedaluwarsa. Silakan scan ulang QR terbaru di layar HP tenan."},
+                            {"error": qr_err or "Token sesi kedaluwarsa. Silakan muat ulang tautan kelompok."},
                         )
                         return
 
             product = conn.execute(
-                "SELECT id, stand_code, product_name FROM products WHERE UPPER(stand_code) = %s",
-                (stand_code,),
+                """
+                SELECT id, stand_code, product_name
+                FROM products
+                WHERE UPPER(stand_code) = UPPER(%s) OR LOWER(url_slug) = LOWER(%s)
+                LIMIT 1
+                """,
+                (stand_code, stand_code),
             ).fetchone()
             if product is None:
-                self._send_json(404, {"error": f"Stand '{stand_code}' tidak ditemukan."})
+                self._send_json(404, {"error": f"Kelompok '{stand_code}' tidak ditemukan."})
                 return
 
             _, _, before_badges, _ = self._load_visitor_badges_state(conn, user["id"])
@@ -1615,7 +1890,7 @@ class PameranHandler(BaseHTTPRequestHandler):
                     ),
                 )
             except UniqueViolation:
-                self._send_json(409, {"error": "Anda sudah menilai stand ini sebelumnya."})
+                self._send_json(409, {"error": "Anda sudah menilai kelompok ini sebelumnya."})
                 return
 
             _, _, after_badges, total_points = self._load_visitor_badges_state(conn, user["id"])
@@ -1629,7 +1904,46 @@ class PameranHandler(BaseHTTPRequestHandler):
                 "message": f"Terima kasih! Penilaian {rating}/10 bintang untuk {product['product_name']} tersimpan.",
                 "sentiment": sentiment,
                 "newly_unlocked": newly_unlocked,
+                "badges": after_badges,
                 "total_points": total_points,
+            },
+        )
+
+    def _handle_visitor_share(self, user: dict[str, Any]) -> None:
+        with get_conn() as conn:
+            visited_rows, _, before_badges, before_points = self._load_visitor_badges_state(conn, user["id"])
+            if len(visited_rows) < 3:
+                self._send_json(
+                    200,
+                    {
+                        "has_shared": False,
+                        "eligible": False,
+                        "visited_count": len(visited_rows),
+                        "newly_unlocked": [],
+                        "badges": before_badges,
+                        "total_points": before_points,
+                        "message": f"Ulas minimal 3 kelompok ({len(visited_rows)}/3) untuk membuka lencana Duta Streaming.",
+                    },
+                )
+                return
+
+            unlocked_before = {b["id"] for b in before_badges if b["unlocked"]}
+            conn.execute("UPDATE users SET has_shared = TRUE WHERE id = %s", (user["id"],))
+            _, _, after_badges, total_points = self._load_visitor_badges_state(conn, user["id"])
+            newly_unlocked = [
+                b for b in after_badges if b["unlocked"] and b["id"] not in unlocked_before
+            ]
+
+        self._send_json(
+            200,
+            {
+                "has_shared": True,
+                "eligible": True,
+                "visited_count": len(visited_rows),
+                "newly_unlocked": newly_unlocked,
+                "badges": after_badges,
+                "total_points": total_points,
+                "message": "Pencapaian berhasil dibagikan!",
             },
         )
 
@@ -1686,43 +2000,55 @@ class PameranHandler(BaseHTTPRequestHandler):
 
         self._send_json(200, {"available": True, "code": decoded_val or None})
 
-    # ---------------- Owner (Tenant) Handlers ----------------
+    # ---------------- Owner (Kelompok) & PJ Kelas Handlers ----------------
 
-    def _handle_owner_dashboard(
-        self, user: dict[str, Any], query: dict[str, list[str]] | None = None
-    ) -> None:
-        page, page_size, q = parse_page_params(query, default_size=8, max_size=30)
+    def _generate_stand_code(self, conn: Any, category: str) -> str:
+        """Generate the next sequential stand code (e.g. KLP-A01) for a class."""
+        cls_letter = category.replace("Kelas ", "").strip().upper()[:1] or "A"
+        existing_count = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM products WHERE category = %s",
+            (category,),
+        ).fetchone()
+        seq = (int(existing_count["cnt"]) if existing_count else 0) + 1
+        stand_code = f"KLP-{cls_letter}{seq:02d}"
+        while conn.execute(
+            "SELECT 1 FROM products WHERE UPPER(stand_code) = %s LIMIT 1", (stand_code,)
+        ).fetchone():
+            seq += 1
+            stand_code = f"KLP-{cls_letter}{seq:02d}"
+        return stand_code
+
+    def _query_anonymous_reviews_and_stats(
+        self,
+        conn: Any,
+        valid_ids: list[int],
+        selected_group_id: int | None,
+        page: int,
+        page_size: int,
+        q: str,
+    ) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any], int | None]:
+        """Compute rating stats and paginated anonymous reviews (never exposing visitor identity)."""
+        if selected_group_id is not None and selected_group_id not in valid_ids:
+            selected_group_id = None
+
+        dist = {str(score): 0 for score in range(1, 11)}
+        total_reviews_all = 0
+        avg_rating = 0.0
+        anon_reviews: list[dict[str, Any]] = []
+        meta = build_pagination_meta(page, page_size, 0)
         like_q = f"%{q.lower()}%" if q else ""
 
-        with get_conn() as conn:
-            product = conn.execute(
-                """
-                SELECT id, stand_code, product_name, category, members, description,
-                       features, user_limit, target_users, zone, route_order, badge_icon, created_at
-                FROM products
-                WHERE owner_id = %s
-                LIMIT 1
-                """,
-                (user["id"],),
-            ).fetchone()
-            if product is None:
-                self._send_json(404, {"error": "Stand produk untuk akun tenan ini belum terdaftar."})
-                return
-
-            settings = get_exhibition_settings(conn)
-
-            # Aggregate rating stats in SQL so paging stays lightweight
-            dist = {str(score): 0 for score in range(1, 11)}
+        if valid_ids:
+            target_ids = [selected_group_id] if selected_group_id is not None else valid_ids
             stat_rows = conn.execute(
                 """
                 SELECT rating, COUNT(*) AS cnt
                 FROM reviews
-                WHERE product_id = %s
+                WHERE product_id = ANY(%s)
                 GROUP BY rating
                 """,
-                (product["id"],),
+                (target_ids,),
             ).fetchall()
-            total_reviews_all = 0
             total_score = 0
             for sr in stat_rows:
                 r_val = int(sr["rating"])
@@ -1732,14 +2058,15 @@ class PameranHandler(BaseHTTPRequestHandler):
                 total_score += r_val * cnt
             avg_rating = round(total_score / total_reviews_all, 2) if total_reviews_all else 0.0
 
-            where_sql = "WHERE product_id = %s"
-            params: list[Any] = [product["id"]]
+            where_sql = "WHERE r.product_id = ANY(%s)"
+            params: list[Any] = [target_ids]
             if like_q:
-                where_sql += " AND LOWER(comment) LIKE %s"
-                params.append(like_q)
+                where_sql += " AND (LOWER(r.comment) LIKE %s OR LOWER(p.product_name) LIKE %s OR LOWER(p.stand_code) LIKE %s)"
+                params.extend([like_q, like_q, like_q])
 
             count_row = conn.execute(
-                f"SELECT COUNT(*) AS cnt FROM reviews {where_sql}", tuple(params)
+                f"SELECT COUNT(*) AS cnt FROM reviews r JOIN products p ON p.id = r.product_id {where_sql}",
+                tuple(params),
             ).fetchone()
             filtered_total = int(count_row["cnt"]) if count_row else 0
             meta = build_pagination_meta(page, page_size, filtered_total)
@@ -1748,52 +2075,433 @@ class PameranHandler(BaseHTTPRequestHandler):
             # IMPORTANT: Never expose visitor identity (nama, nim, fakultas, prodi, visitor_id)
             reviews = conn.execute(
                 f"""
-                SELECT id, rating, comment, pos_keywords_json, neg_keywords_json, created_at
-                FROM reviews
+                SELECT r.id, r.rating, r.comment, r.pos_keywords_json, r.neg_keywords_json,
+                       r.created_at, p.stand_code, p.product_name, p.category, p.session_number
+                FROM reviews r
+                JOIN products p ON p.id = r.product_id
                 {where_sql}
-                ORDER BY created_at DESC
+                ORDER BY r.created_at DESC
                 LIMIT %s OFFSET %s
                 """,
                 tuple(params) + (meta["page_size"], offset),
             ).fetchall()
 
-        anon_reviews = [
-            {
-                "id": r["id"],
-                "rating": int(r["rating"]),
-                "comment": r["comment"],
-                "pos_keywords": json.loads(r.get("pos_keywords_json") or "[]"),
-                "neg_keywords": json.loads(r.get("neg_keywords_json") or "[]"),
-                "created_at": to_iso(r["created_at"]),
-            }
-            for r in reviews
-        ]
+            anon_reviews = [
+                {
+                    "id": r["id"],
+                    "stand_code": r["stand_code"],
+                    "product_name": r["product_name"],
+                    "category": r["category"],
+                    "session_number": int(r.get("session_number") or 1),
+                    "rating": int(r["rating"]),
+                    "comment": r["comment"],
+                    "pos_keywords": json.loads(r.get("pos_keywords_json") or "[]"),
+                    "neg_keywords": json.loads(r.get("neg_keywords_json") or "[]"),
+                    "created_at": to_iso(r["created_at"]),
+                }
+                for r in reviews
+            ]
 
-        product_dict = dict(product)
-        product_dict["created_at"] = to_iso(product_dict.get("created_at"))
+        stats = {
+            "avg_rating": avg_rating,
+            "review_count": total_reviews_all,
+            "distribution": dist,
+        }
+        return stats, anon_reviews, meta, selected_group_id
 
-        now_ts = int(time.time())
-        seconds_remaining = QR_SLOT_SECONDS - (now_ts % QR_SLOT_SECONDS)
+    def _handle_owner_dashboard(
+        self, user: dict[str, Any], query: dict[str, list[str]] | None = None
+    ) -> None:
+        page, page_size, q = parse_page_params(query, default_size=10, max_size=30)
+        raw_group_id = (query.get("group_id", [""])[0] or "").strip() if query else ""
+        selected_group_id = int(raw_group_id) if raw_group_id.isdigit() else None
+
+        with get_conn() as conn:
+            groups_rows = conn.execute(
+                """
+                SELECT
+                    p.id, p.stand_code, p.url_slug, p.product_name, p.category,
+                    p.session_number, p.members, p.description, p.features,
+                    p.target_users, p.route_order, p.created_at,
+                    COALESCE(ROUND(AVG(r.rating)::numeric, 2), 0.0)::double precision AS avg_rating,
+                    COUNT(r.id) AS review_count
+                FROM products p
+                LEFT JOIN reviews r ON r.product_id = p.id
+                WHERE p.owner_id = %s
+                GROUP BY p.id
+                ORDER BY p.session_number ASC, p.route_order ASC, p.id ASC
+                """,
+                (user["id"],),
+            ).fetchall()
+
+            groups_list = [
+                {
+                    "id": int(g["id"]),
+                    "stand_code": g["stand_code"],
+                    "url_slug": g.get("url_slug") or g["stand_code"],
+                    "review_url_path": f"/r/{g.get('url_slug') or g['stand_code']}",
+                    "product_name": g["product_name"],
+                    "category": g["category"],
+                    "session_number": int(g.get("session_number") or 1),
+                    "members": g.get("members") or "",
+                    "description": g.get("description") or "",
+                    "features": g.get("features") or "",
+                    "target_users": g.get("target_users") or "",
+                    "route_order": int(g.get("route_order") or 1),
+                    "avg_rating": float(g["avg_rating"]),
+                    "review_count": int(g["review_count"]),
+                    "created_at": to_iso(g.get("created_at")),
+                }
+                for g in groups_rows
+            ]
+
+            valid_ids = [g["id"] for g in groups_list]
+            stats, anon_reviews, meta, selected_group_id = self._query_anonymous_reviews_and_stats(
+                conn, valid_ids, selected_group_id, page, page_size, q
+            )
 
         self._send_json(
             200,
             {
                 "owner": {"id": user["id"], "nama": user["nama"], "username": user["username"]},
-                "product": product_dict,
-                "qr_mode": {
-                    "require_dynamic_qr": settings.get("require_dynamic_qr", True),
-                    "slot_seconds": QR_SLOT_SECONDS,
-                    "seconds_remaining": seconds_remaining,
-                },
-                "stats": {
-                    "avg_rating": avg_rating,
-                    "review_count": total_reviews_all,
-                    "distribution": dist,
-                },
+                "groups": groups_list,
+                "selected_group_id": selected_group_id,
+                "stats": stats,
                 "reviews": anon_reviews,
                 "reviews_pagination": meta,
             },
         )
+
+    def _handle_owner_update_group(self, user: dict[str, Any], group_id: int) -> None:
+        data = self._read_json_body()
+        if data is None:
+            return
+
+        product_name = str(data.get("product_name", "")).strip()
+        if not product_name:
+            self._send_json(400, {"error": "Nama kelompok / judul presentasi wajib diisi."})
+            return
+
+        session_number = _normalize_session_number(data.get("session_number", 1))
+        members = str(data.get("members", "")).strip()
+        description = str(data.get("description", "")).strip() or "Presentasi pembelajaran online."
+        features = str(data.get("features", "")).strip()
+        target_users = str(data.get("target_users", "")).strip()
+        try:
+            route_order = max(1, int(data.get("route_order", 1)))
+        except (TypeError, ValueError):
+            route_order = 1
+
+        with get_conn() as conn:
+            res = conn.execute(
+                """
+                UPDATE products
+                SET product_name = %s, session_number = %s,
+                    members = %s, description = %s, features = %s,
+                    target_users = %s, zone = %s, route_order = %s
+                WHERE id = %s AND owner_id = %s
+                RETURNING id
+                """,
+                (
+                    product_name,
+                    session_number,
+                    members,
+                    description,
+                    features,
+                    target_users,
+                    f"Sesi {session_number}",
+                    route_order,
+                    group_id,
+                    user["id"],
+                ),
+            ).fetchone()
+        if res is None:
+            self._send_json(404, {"error": "Kelompok tidak ditemukan atau bukan milik akun Anda."})
+            return
+        self._send_json(200, {"message": f"Profil kelompok '{product_name}' berhasil diperbarui."})
+
+    def _handle_pj_dashboard(
+        self, user: dict[str, Any], query: dict[str, list[str]] | None = None
+    ) -> None:
+        assigned_class = _normalize_category(str(user.get("assigned_class") or "Kelas A"))
+        page, page_size, q = parse_page_params(query, default_size=10, max_size=30)
+        raw_group_id = (query.get("group_id", [""])[0] or "").strip() if query else ""
+        selected_group_id = int(raw_group_id) if raw_group_id.isdigit() else None
+
+        with get_conn() as conn:
+            groups_rows = conn.execute(
+                """
+                SELECT
+                    p.id, p.owner_id, u.username AS owner_username, u.nama AS owner_name,
+                    p.stand_code, p.url_slug, p.product_name, p.category,
+                    p.session_number, p.members, p.description, p.features,
+                    p.target_users, p.route_order, p.created_at,
+                    COALESCE(ROUND(AVG(r.rating)::numeric, 2), 0.0)::double precision AS avg_rating,
+                    COUNT(r.id) AS review_count,
+                    COALESCE(SUM(r.pos_count), 0) AS pos_count,
+                    COALESCE(SUM(r.neg_count), 0) AS neg_count
+                FROM products p
+                JOIN users u ON u.id = p.owner_id
+                LEFT JOIN reviews r ON r.product_id = p.id
+                WHERE p.category = %s
+                GROUP BY p.id, u.username, u.nama
+                ORDER BY p.session_number ASC, p.route_order ASC, p.id ASC
+                """,
+                (assigned_class,),
+            ).fetchall()
+
+            groups_list = [
+                {
+                    "id": int(g["id"]),
+                    "owner_id": int(g["owner_id"]),
+                    "owner_username": g["owner_username"],
+                    "owner_name": g["owner_name"],
+                    "stand_code": g["stand_code"],
+                    "url_slug": g.get("url_slug") or g["stand_code"],
+                    "review_url_path": f"/r/{g.get('url_slug') or g['stand_code']}",
+                    "product_name": g["product_name"],
+                    "category": g["category"],
+                    "session_number": int(g.get("session_number") or 1),
+                    "members": g.get("members") or "",
+                    "description": g.get("description") or "",
+                    "features": g.get("features") or "",
+                    "target_users": g.get("target_users") or "",
+                    "route_order": int(g.get("route_order") or 1),
+                    "avg_rating": float(g["avg_rating"]),
+                    "review_count": int(g["review_count"]),
+                    "pos_count": int(g["pos_count"]),
+                    "neg_count": int(g["neg_count"]),
+                    "created_at": to_iso(g.get("created_at")),
+                }
+                for g in groups_rows
+            ]
+
+            valid_ids = [g["id"] for g in groups_list]
+            stats, anon_reviews, meta, selected_group_id = self._query_anonymous_reviews_and_stats(
+                conn, valid_ids, selected_group_id, page, page_size, q
+            )
+
+        self._send_json(
+            200,
+            {
+                "pj": {
+                    "id": user["id"],
+                    "nama": user["nama"],
+                    "username": user["username"],
+                    "assigned_class": assigned_class,
+                },
+                "groups": groups_list,
+                "selected_group_id": selected_group_id,
+                "stats": stats,
+                "reviews": anon_reviews,
+                "reviews_pagination": meta,
+            },
+        )
+
+    def _handle_pj_create_group(self, user: dict[str, Any]) -> None:
+        assigned_class = _normalize_category(str(user.get("assigned_class") or "Kelas A"))
+        data = self._read_json_body()
+        if data is None:
+            return
+
+        username = str(data.get("username", "")).strip()
+        password = str(data.get("password", "")).strip()
+        product_name = str(data.get("product_name", "")).strip()
+        nama = str(data.get("nama", "")).strip() or product_name
+        stand_code = str(data.get("stand_code", "")).strip().upper()
+        session_number = _normalize_session_number(data.get("session_number", 1))
+        members = str(data.get("members", "")).strip()
+        description = str(data.get("description", "")).strip() or "Presentasi pembelajaran online."
+        features = str(data.get("features", "")).strip()
+        target_users = str(data.get("target_users", "")).strip()
+        try:
+            route_order = max(1, int(data.get("route_order", 1)))
+        except (TypeError, ValueError):
+            route_order = 1
+
+        if not all([username, password, product_name]):
+            self._send_json(400, {"error": "Username akun kelompok, password, dan judul presentasi wajib diisi."})
+            return
+        if len(password) < 4:
+            self._send_json(400, {"error": "Password minimal 4 karakter."})
+            return
+
+        pw_hash, pw_salt = hash_password(password)
+        now = utc_now()
+
+        try:
+            with get_conn() as conn:
+                dup = conn.execute(
+                    "SELECT 1 FROM users WHERE LOWER(username) = LOWER(%s) OR LOWER(nim) = LOWER(%s) LIMIT 1",
+                    (username, username),
+                ).fetchone()
+                if dup is not None:
+                    self._send_json(409, {"error": f"Username '{username}' sudah digunakan."})
+                    return
+
+                if not stand_code:
+                    stand_code = self._generate_stand_code(conn, assigned_class)
+
+                inserted_owner = conn.execute(
+                    """
+                    INSERT INTO users (role, username, password_hash, password_salt, nama, created_at)
+                    VALUES ('owner', %s, %s, %s, %s, %s)
+                    RETURNING id
+                    """,
+                    (username, pw_hash, pw_salt, nama, now),
+                ).fetchone()
+                assert inserted_owner is not None
+                owner_id = int(inserted_owner["id"])
+
+                url_slug = generate_unique_url_slug(stand_code)
+                inserted_group = conn.execute(
+                    """
+                    INSERT INTO products (
+                        owner_id, stand_code, url_slug, product_name, category, session_number,
+                        members, description, features, user_limit, target_users,
+                        zone, route_order, badge_name, badge_icon, created_at
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, '', %s, %s, %s, %s, '', %s)
+                    RETURNING id
+                    """,
+                    (
+                        owner_id,
+                        stand_code,
+                        url_slug,
+                        product_name,
+                        assigned_class,
+                        session_number,
+                        members,
+                        description,
+                        features,
+                        target_users,
+                        f"Sesi {session_number}",
+                        route_order,
+                        stand_code,
+                        now,
+                    ),
+                ).fetchone()
+        except UniqueViolation as exc:
+            msg = str(exc)
+            if "stand_code" in msg:
+                self._send_json(409, {"error": f"Kode kelompok '{stand_code}' sudah dipakai."})
+            else:
+                self._send_json(409, {"error": f"Username '{username}' sudah digunakan."})
+            return
+
+        assert inserted_group is not None
+        self._send_json(
+            201,
+            {
+                "message": f"Akun kelompok @{username} & '{product_name}' ({stand_code}, {assigned_class}) berhasil dibuat.",
+                "group_id": int(inserted_group["id"]),
+                "owner_id": owner_id,
+                "stand_code": stand_code,
+                "url_slug": url_slug,
+                "review_url_path": f"/r/{url_slug}",
+            },
+        )
+
+    def _handle_pj_update_group(self, user: dict[str, Any], group_id: int) -> None:
+        assigned_class = _normalize_category(str(user.get("assigned_class") or "Kelas A"))
+        data = self._read_json_body()
+        if data is None:
+            return
+
+        product_name = str(data.get("product_name", "")).strip()
+        if not product_name:
+            self._send_json(400, {"error": "Nama kelompok / judul presentasi wajib diisi."})
+            return
+
+        session_number = _normalize_session_number(data.get("session_number", 1))
+        members = str(data.get("members", "")).strip()
+        description = str(data.get("description", "")).strip() or "Presentasi pembelajaran online."
+        features = str(data.get("features", "")).strip()
+        target_users = str(data.get("target_users", "")).strip()
+        nama = str(data.get("nama", "")).strip()
+        username = str(data.get("username", "")).strip()
+        password = str(data.get("password", "")).strip()
+        if password and len(password) < 4:
+            self._send_json(400, {"error": "Password baru minimal 4 karakter."})
+            return
+        try:
+            route_order = max(1, int(data.get("route_order", 1)))
+        except (TypeError, ValueError):
+            route_order = 1
+
+        try:
+            with get_conn() as conn:
+                existing = conn.execute(
+                    "SELECT id, owner_id FROM products WHERE id = %s AND category = %s",
+                    (group_id, assigned_class),
+                ).fetchone()
+                if existing is None:
+                    self._send_json(404, {"error": "Kelompok tidak ditemukan atau bukan di kelas Anda."})
+                    return
+
+                owner_id = int(existing["owner_id"])
+                conn.execute(
+                    """
+                    UPDATE products
+                    SET product_name = %s, session_number = %s,
+                        members = %s, description = %s, features = %s,
+                        target_users = %s, zone = %s, route_order = %s
+                    WHERE id = %s AND category = %s
+                    """,
+                    (
+                        product_name,
+                        session_number,
+                        members,
+                        description,
+                        features,
+                        target_users,
+                        f"Sesi {session_number}",
+                        route_order,
+                        group_id,
+                        assigned_class,
+                    ),
+                )
+
+                if username:
+                    dup = conn.execute(
+                        "SELECT 1 FROM users WHERE (LOWER(username) = LOWER(%s) OR LOWER(nim) = LOWER(%s)) AND id <> %s LIMIT 1",
+                        (username, username, owner_id),
+                    ).fetchone()
+                    if dup is not None:
+                        self._send_json(409, {"error": f"Username '{username}' sudah digunakan akun lain."})
+                        return
+                    conn.execute("UPDATE users SET username = %s WHERE id = %s AND role = 'owner'", (username, owner_id))
+                if nama:
+                    conn.execute("UPDATE users SET nama = %s WHERE id = %s AND role = 'owner'", (nama, owner_id))
+                if password:
+                    pw_hash, pw_salt = hash_password(password)
+                    conn.execute(
+                        "UPDATE users SET password_hash = %s, password_salt = %s WHERE id = %s AND role = 'owner'",
+                        (pw_hash, pw_salt, owner_id),
+                    )
+        except UniqueViolation:
+            self._send_json(409, {"error": f"Username '{username}' sudah digunakan."})
+            return
+
+        self._send_json(200, {"message": f"Data kelompok '{product_name}' berhasil diperbarui."})
+
+    def _handle_pj_delete_group(self, user: dict[str, Any], group_id: int) -> None:
+        assigned_class = _normalize_category(str(user.get("assigned_class") or "Kelas A"))
+        with get_conn() as conn:
+            res = conn.execute(
+                "DELETE FROM products WHERE id = %s AND category = %s RETURNING id, owner_id",
+                (group_id, assigned_class),
+            ).fetchone()
+            if res is None:
+                self._send_json(404, {"error": "Kelompok tidak ditemukan atau bukan di kelas Anda."})
+                return
+            remaining = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM products WHERE owner_id = %s",
+                (res["owner_id"],),
+            ).fetchone()
+            if remaining and int(remaining["cnt"]) == 0:
+                conn.execute("DELETE FROM users WHERE id = %s AND role = 'owner'", (res["owner_id"],))
+        self._send_json(200, {"message": "Kelompok dan akun kelompoknya berhasil dihapus."})
 
     def _handle_owner_qr(self, user: dict[str, Any], base_url: str, download: bool) -> None:
         with get_conn() as conn:
@@ -1876,8 +2584,10 @@ class PameranHandler(BaseHTTPRequestHandler):
                 u.username AS owner_username,
                 u.nama AS owner_name,
                 p.stand_code,
+                p.url_slug,
                 p.product_name,
                 p.category,
+                p.session_number,
                 p.members,
                 p.description,
                 p.features,
@@ -1896,12 +2606,21 @@ class PameranHandler(BaseHTTPRequestHandler):
             LEFT JOIN reviews r ON r.product_id = p.id
             {where_sql}
             GROUP BY p.id, u.username, u.nama
-            ORDER BY p.route_order ASC, p.stand_code ASC
+            ORDER BY p.session_number ASC, p.category ASC, p.route_order ASC, p.stand_code ASC
             LIMIT %s OFFSET %s
             """,
             tuple(params) + (meta["page_size"], offset),
         ).fetchall()
-        items = [{**s, "created_at": to_iso(s["created_at"])} for s in rows]
+        items = [
+            {
+                **s,
+                "url_slug": s.get("url_slug") or s["stand_code"],
+                "review_url_path": f"/r/{s.get('url_slug') or s['stand_code']}",
+                "session_number": int(s.get("session_number") or 1),
+                "created_at": to_iso(s["created_at"]),
+            }
+            for s in rows
+        ]
         return items, meta
 
     def _query_admin_visitors(
@@ -2039,10 +2758,10 @@ class PameranHandler(BaseHTTPRequestHandler):
 
             dosen_accounts = conn.execute(
                 """
-                SELECT id, role, username, nama, nip, created_at
+                SELECT id, role, username, nama, nip, assigned_class, created_at
                 FROM users
-                WHERE role IN ('admin', 'dosen')
-                ORDER BY role ASC, created_at DESC
+                WHERE role IN ('admin', 'dosen', 'pj_kelas')
+                ORDER BY role ASC, assigned_class ASC NULLS LAST, created_at DESC
                 """
             ).fetchall()
 
@@ -2097,6 +2816,36 @@ class PameranHandler(BaseHTTPRequestHandler):
         pw_hash, pw_salt = hash_password(password)
         now = utc_now()
 
+        if role == "pj_kelas":
+            assigned_class = _normalize_category(str(data.get("assigned_class") or data.get("category") or "Kelas A"))
+            try:
+                with get_conn() as conn:
+                    dup = conn.execute(
+                        "SELECT 1 FROM users WHERE LOWER(username) = LOWER(%s) OR LOWER(nim) = LOWER(%s) LIMIT 1",
+                        (username, username),
+                    ).fetchone()
+                    if dup is not None:
+                        self._send_json(409, {"error": f"Username '{username}' sudah digunakan."})
+                        return
+                    inserted = conn.execute(
+                        """
+                        INSERT INTO users (role, username, password_hash, password_salt, nama, assigned_class, created_at)
+                        VALUES ('pj_kelas', %s, %s, %s, %s, %s, %s)
+                        RETURNING id
+                        """,
+                        (username, pw_hash, pw_salt, nama, assigned_class, now),
+                    ).fetchone()
+                    assert inserted is not None
+                    pj_id = int(inserted["id"])
+            except UniqueViolation:
+                self._send_json(409, {"error": f"Username '{username}' sudah digunakan."})
+                return
+            self._send_json(
+                201,
+                {"message": f"Akun PJ Kelas '{nama}' ({assigned_class}) berhasil dibuat.", "id": pj_id},
+            )
+            return
+
         if role == "dosen":
             try:
                 with get_conn() as conn:
@@ -2125,13 +2874,14 @@ class PameranHandler(BaseHTTPRequestHandler):
 
         stand_code = str(data.get("stand_code", "")).strip().upper()
         product_name = str(data.get("product_name", "")).strip()
-        category = _normalize_category(str(data.get("category", "IS Capstone")))
+        category = _normalize_category(str(data.get("category", "Kelas A")))
+        session_number = _normalize_session_number(data.get("session_number", 1))
         members = str(data.get("members", "")).strip()
-        description = str(data.get("description", "")).strip() or "Produk inovasi mahasiswa."
+        description = str(data.get("description", "")).strip() or "Presentasi pembelajaran online."
         features = str(data.get("features", "")).strip()
         user_limit = str(data.get("user_limit", "")).strip()
         target_users = str(data.get("target_users", "")).strip()
-        zone = str(data.get("zone", "")).strip() or "Zona A"
+        zone = str(data.get("zone", "")).strip() or f"Sesi {session_number}"
         try:
             route_order = max(1, int(data.get("route_order", 1)))
         except (TypeError, ValueError):
@@ -2139,44 +2889,49 @@ class PameranHandler(BaseHTTPRequestHandler):
         badge_icon = str(data.get("badge_icon", "")).strip()
 
         if not all([stand_code, product_name]):
-            self._send_json(400, {"error": "Kode stand dan nama produk wajib diisi untuk akun tenan."})
+            self._send_json(400, {"error": "Kode kelompok dan judul presentasi wajib diisi untuk akun kelompok."})
             return
 
         try:
             with get_conn() as conn:
-                dup_user = conn.execute(
-                    "SELECT 1 FROM users WHERE LOWER(username) = LOWER(%s) OR LOWER(nim) = LOWER(%s) LIMIT 1",
+                existing_user = conn.execute(
+                    "SELECT id, role FROM users WHERE LOWER(username) = LOWER(%s) OR LOWER(nim) = LOWER(%s) LIMIT 1",
                     (username, username),
                 ).fetchone()
-                if dup_user is not None:
-                    self._send_json(409, {"error": f"Username '{username}' sudah digunakan."})
-                    return
+                if existing_user is not None:
+                    if existing_user["role"] != "owner":
+                        self._send_json(409, {"error": f"Username '{username}' sudah digunakan oleh non-kelompok."})
+                        return
+                    owner_id = int(existing_user["id"])
+                else:
+                    inserted = conn.execute(
+                        """
+                        INSERT INTO users (role, username, password_hash, password_salt, nama, created_at)
+                        VALUES ('owner', %s, %s, %s, %s, %s)
+                        RETURNING id
+                        """,
+                        (username, pw_hash, pw_salt, nama, now),
+                    ).fetchone()
+                    assert inserted is not None
+                    owner_id = int(inserted["id"])
 
-                inserted = conn.execute(
-                    """
-                    INSERT INTO users (role, username, password_hash, password_salt, nama, created_at)
-                    VALUES ('owner', %s, %s, %s, %s, %s)
-                    RETURNING id
-                    """,
-                    (username, pw_hash, pw_salt, nama, now),
-                ).fetchone()
-                assert inserted is not None
-                owner_id = int(inserted["id"])
-
+                url_slug = generate_unique_url_slug(stand_code)
                 conn.execute(
                     """
                     INSERT INTO products (
-                        owner_id, stand_code, product_name, category, members, description,
-                        features, user_limit, target_users, zone, route_order,
-                        badge_name, badge_icon, created_at
+                        owner_id, stand_code, url_slug, product_name, category, session_number,
+                        members, description, features, user_limit, target_users,
+                        zone, route_order, badge_name, badge_icon, created_at
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
                         owner_id,
                         stand_code,
+                        url_slug,
                         product_name,
                         category,
+                        session_number,
                         members,
                         description,
                         features,
@@ -2184,7 +2939,7 @@ class PameranHandler(BaseHTTPRequestHandler):
                         target_users,
                         zone,
                         route_order,
-                        f"Stand {stand_code}",
+                        stand_code,
                         badge_icon,
                         now,
                     ),
@@ -2192,7 +2947,7 @@ class PameranHandler(BaseHTTPRequestHandler):
         except UniqueViolation as exc:
             msg = str(exc)
             if "stand_code" in msg:
-                self._send_json(409, {"error": f"Kode stand '{stand_code}' sudah digunakan."})
+                self._send_json(409, {"error": f"Kode kelompok '{stand_code}' sudah digunakan."})
             else:
                 self._send_json(409, {"error": f"Username '{username}' sudah digunakan."})
             return
@@ -2200,16 +2955,25 @@ class PameranHandler(BaseHTTPRequestHandler):
         self._send_json(
             201,
             {
-                "message": f"Akun tenan '{nama}' & stand '{stand_code}' ({category}) berhasil dibuat.",
+                "message": f"Akun kelompok '{nama}' (@{username}) & '{stand_code}' ({category}, Sesi {session_number}) berhasil disimpan.",
                 "owner_id": owner_id,
+                "url_slug": url_slug,
             },
         )
+
+    def _handle_admin_delete_group(self, group_id: int) -> None:
+        with get_conn() as conn:
+            res = conn.execute("DELETE FROM products WHERE id = %s RETURNING id", (group_id,)).fetchone()
+        if res is None:
+            self._send_json(404, {"error": "Kelompok tidak ditemukan."})
+            return
+        self._send_json(200, {"message": "Kelompok berhasil dihapus."})
 
     def _handle_admin_delete_account(self, user_id: int) -> None:
         with get_conn() as conn:
             row = conn.execute("SELECT id, role FROM users WHERE id = %s", (user_id,)).fetchone()
-            if row is None or row["role"] not in ("owner", "dosen"):
-                self._send_json(404, {"error": "Akun tenan/dosen tidak ditemukan."})
+            if row is None or row["role"] not in ("owner", "dosen", "pj_kelas"):
+                self._send_json(404, {"error": "Akun kelompok/PJ Kelas/dosen tidak ditemukan."})
                 return
             conn.execute("DELETE FROM users WHERE id = %s", (user_id,))
         self._send_json(200, {"message": "Akun berhasil dihapus."})
@@ -2290,6 +3054,7 @@ class PameranHandler(BaseHTTPRequestHandler):
         created = 0
         updated = 0
         owner_count = 0
+        pj_count = 0
         dosen_count = 0
         errors_list: list[str] = []
         now = utc_now()
@@ -2304,19 +3069,21 @@ class PameranHandler(BaseHTTPRequestHandler):
                 password = cell(row, "password")
                 nama = cell(row, "nama", "nama_pemilik", "nama_lengkap", "nama_tim")
                 nip = cell(row, "nip") or None
-                stand_code = cell(row, "kode_stand").upper()
-                product_name = cell(row, "nama_produk")
+                stand_code = cell(row, "kode_kelompok", "kode_stand").upper()
+                product_name = cell(row, "judul_presentasi", "nama_produk", "nama_kelompok")
 
                 if raw_role in ("dosen", "pimpinan", "staff"):
                     role = "dosen"
-                elif raw_role in ("owner", "tenan", "stand", ""):
+                elif raw_role in ("pj_kelas", "pj"):
+                    role = "pj_kelas"
+                elif raw_role in ("owner", "kelompok", "tenan", "stand", ""):
                     if raw_role == "" and not stand_code and not product_name and nip:
                         role = "dosen"
                     else:
                         role = "owner"
                 else:
                     errors_list.append(
-                        f"Baris {row_num}: jenis_akun '{raw_role}' tidak dikenali (gunakan 'tenan' atau 'dosen')."
+                        f"Baris {row_num}: jenis_akun '{raw_role}' tidak dikenali (gunakan 'pj_kelas', 'kelompok', atau 'dosen')."
                     )
                     continue
 
@@ -2328,6 +3095,39 @@ class PameranHandler(BaseHTTPRequestHandler):
                     continue
 
                 pw_hash, pw_salt = hash_password(password)
+
+                if role == "pj_kelas":
+                    assigned_class = _normalize_category(cell(row, "kelas", "kategori", default="Kelas A"))
+                    try:
+                        with conn.transaction():
+                            existing = conn.execute(
+                                "SELECT id, role FROM users WHERE LOWER(username) = LOWER(%s) LIMIT 1",
+                                (username,),
+                            ).fetchone()
+                            if existing is not None:
+                                if existing["role"] != "pj_kelas":
+                                    errors_list.append(
+                                        f"Baris {row_num}: username '{username}' milik non-PJ Kelas ({existing['role']})."
+                                    )
+                                    continue
+                                conn.execute(
+                                    "UPDATE users SET password_hash = %s, password_salt = %s, nama = %s, assigned_class = %s WHERE id = %s",
+                                    (pw_hash, pw_salt, nama, assigned_class, existing["id"]),
+                                )
+                                updated += 1
+                            else:
+                                conn.execute(
+                                    """
+                                    INSERT INTO users (role, username, password_hash, password_salt, nama, assigned_class, created_at)
+                                    VALUES ('pj_kelas', %s, %s, %s, %s, %s, %s)
+                                    """,
+                                    (username, pw_hash, pw_salt, nama, assigned_class, now),
+                                )
+                                created += 1
+                            pj_count += 1
+                    except UniqueViolation:
+                        errors_list.append(f"Baris {row_num}: username '{username}' bentrok.")
+                    continue
 
                 if role == "dosen":
                     try:
@@ -2361,21 +3161,22 @@ class PameranHandler(BaseHTTPRequestHandler):
                         errors_list.append(f"Baris {row_num}: username '{username}' bentrok.")
                     continue
 
-                # role == "owner" (tenan)
+                # role == "owner" (Kelompok)
                 if not all([stand_code, product_name]):
                     errors_list.append(
-                        f"Baris {row_num}: kode_stand dan nama_produk wajib diisi untuk akun tenan."
+                        f"Baris {row_num}: kode_kelompok dan judul_presentasi wajib diisi untuk akun kelompok."
                     )
                     continue
 
-                category = _normalize_category(cell(row, "kategori", default="IS Capstone"))
+                category = _normalize_category(cell(row, "kelas", "kategori", default="Kelas A"))
+                session_number = _normalize_session_number(cell(row, "sesi", "session", "zona", default="1"))
                 members = cell(row, "anggota")
-                description = cell(row, "deskripsi") or "Produk inovasi mahasiswa."
+                description = cell(row, "deskripsi") or "Presentasi pembelajaran online."
                 features = cell(row, "fitur_aplikasi")
                 user_limit = cell(row, "limit_pengguna")
                 target_users = cell(row, "pengguna_sasaran")
-                zone = cell(row, "zona") or "Zona A"
-                raw_order = cell(row, "urutan_rute", default=str(row_num - 1))
+                zone = f"Sesi {session_number}"
+                raw_order = cell(row, "urutan_tampil", "urutan_rute", default=str(row_num - 1))
                 try:
                     route_order = max(1, int(float(raw_order)))
                 except ValueError:
@@ -2384,44 +3185,21 @@ class PameranHandler(BaseHTTPRequestHandler):
 
                 try:
                     with conn.transaction():
-                        existing = conn.execute(
+                        existing_owner = conn.execute(
                             "SELECT id, role FROM users WHERE LOWER(username) = LOWER(%s) LIMIT 1",
                             (username,),
                         ).fetchone()
-                        if existing is not None:
-                            if existing["role"] != "owner":
+                        if existing_owner is not None:
+                            if existing_owner["role"] != "owner":
                                 errors_list.append(
-                                    f"Baris {row_num}: username '{username}' milik non-tenan ({existing['role']})."
+                                    f"Baris {row_num}: username '{username}' milik non-kelompok ({existing_owner['role']})."
                                 )
                                 continue
-                            owner_id = int(existing["id"])
+                            owner_id = int(existing_owner["id"])
                             conn.execute(
                                 "UPDATE users SET password_hash = %s, password_salt = %s, nama = %s WHERE id = %s",
                                 (pw_hash, pw_salt, nama, owner_id),
                             )
-                            conn.execute(
-                                """
-                                UPDATE products
-                                SET product_name = %s, category = %s, members = %s, description = %s,
-                                    features = %s, user_limit = %s, target_users = %s,
-                                    zone = %s, route_order = %s, badge_icon = %s
-                                WHERE owner_id = %s
-                                """,
-                                (
-                                    product_name,
-                                    category,
-                                    members,
-                                    description,
-                                    features,
-                                    user_limit,
-                                    target_users,
-                                    zone,
-                                    route_order,
-                                    badge_icon,
-                                    owner_id,
-                                ),
-                            )
-                            updated += 1
                         else:
                             ins = conn.execute(
                                 """
@@ -2433,20 +3211,25 @@ class PameranHandler(BaseHTTPRequestHandler):
                             ).fetchone()
                             assert ins is not None
                             owner_id = int(ins["id"])
+
+                        existing_group = conn.execute(
+                            "SELECT id FROM products WHERE UPPER(stand_code) = UPPER(%s) LIMIT 1",
+                            (stand_code,),
+                        ).fetchone()
+                        if existing_group is not None:
                             conn.execute(
                                 """
-                                INSERT INTO products (
-                                    owner_id, stand_code, product_name, category, members, description,
-                                    features, user_limit, target_users, zone, route_order,
-                                    badge_name, badge_icon, created_at
-                                )
-                                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                UPDATE products
+                                SET owner_id = %s, product_name = %s, category = %s, session_number = %s,
+                                    members = %s, description = %s, features = %s, user_limit = %s,
+                                    target_users = %s, zone = %s, route_order = %s, badge_icon = %s
+                                WHERE id = %s
                                 """,
                                 (
                                     owner_id,
-                                    stand_code,
                                     product_name,
                                     category,
+                                    session_number,
                                     members,
                                     description,
                                     features,
@@ -2454,7 +3237,37 @@ class PameranHandler(BaseHTTPRequestHandler):
                                     target_users,
                                     zone,
                                     route_order,
-                                    f"Stand {stand_code}",
+                                    badge_icon,
+                                    existing_group["id"],
+                                ),
+                            )
+                            updated += 1
+                        else:
+                            url_slug = generate_unique_url_slug(stand_code)
+                            conn.execute(
+                                """
+                                INSERT INTO products (
+                                    owner_id, stand_code, url_slug, product_name, category, session_number,
+                                    members, description, features, user_limit, target_users,
+                                    zone, route_order, badge_name, badge_icon, created_at
+                                )
+                                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                """,
+                                (
+                                    owner_id,
+                                    stand_code,
+                                    url_slug,
+                                    product_name,
+                                    category,
+                                    session_number,
+                                    members,
+                                    description,
+                                    features,
+                                    user_limit,
+                                    target_users,
+                                    zone,
+                                    route_order,
+                                    stand_code,
                                     badge_icon,
                                     now,
                                 ),
@@ -2463,19 +3276,20 @@ class PameranHandler(BaseHTTPRequestHandler):
                         owner_count += 1
                 except UniqueViolation:
                     errors_list.append(
-                        f"Baris {row_num}: kode stand '{stand_code}' atau username '{username}' sudah terpakai."
+                        f"Baris {row_num}: kode kelompok '{stand_code}' atau username '{username}' sudah terpakai."
                     )
 
         self._send_json(
             200,
             {
                 "message": (
-                    f"Import akun selesai: {created} akun baru, {updated} diperbarui "
-                    f"(Tenan: {owner_count}, Dosen: {dosen_count})."
+                    f"Import selesai: {created} dibuat, {updated} diperbarui "
+                    f"(Kelompok: {owner_count}, PJ Kelas: {pj_count}, Dosen: {dosen_count})."
                 ),
                 "created": created,
                 "updated": updated,
                 "owners_count": owner_count,
+                "pj_count": pj_count,
                 "dosen_count": dosen_count,
                 "errors": errors_list,
             },
@@ -2487,7 +3301,7 @@ class PameranHandler(BaseHTTPRequestHandler):
             return
 
         enforce_schedule = bool(data.get("enforce_schedule", False))
-        require_dynamic_qr = bool(data.get("require_dynamic_qr", True))
+        require_dynamic_qr = bool(data.get("require_dynamic_qr", False))
         start_time = str(data.get("start_time", "08:00")).strip()
         end_time = str(data.get("end_time", "17:00")).strip()
         try:

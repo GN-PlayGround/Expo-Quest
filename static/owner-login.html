@@ -3,38 +3,38 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portal Tenan — ExpoQuest</title>
-  <link rel="stylesheet" href="/css/style.css?v=5" />
+  <title>Portal Kelompok — ExpoQuest</title>
+  <link rel="stylesheet" href="/css/style.css?v=12" />
 </head>
 <body>
   <div class="auth-shell">
     <div class="hero-banner">
       <div class="brand-logo" style="margin: 0 auto; width: 50px; height: 50px; font-size: 1.1rem;">EQ</div>
-      <h1>ExpoQuest — Portal Tenan</h1>
-      <p>Pameran Prodi Sistem Informasi UIN Sunan Ampel Surabaya. Masuk untuk menampilkan QR Code &amp; memantau rating produk Anda.</p>
+      <h1>ExpoQuest — Portal Kelompok</h1>
+      <p>Presentasi Streaming Prodi Sistem Informasi UIN Sunan Ampel Surabaya. Masuk untuk memperbarui profil kelompok, menyalin URL unik, &amp; memantau masukan anonim.</p>
     </div>
 
     <div class="card">
       <form id="form-owner-login">
         <div class="form-group">
-          <label for="owner-username">Username Tenan</label>
-          <input id="owner-username" type="text" required autocomplete="username" placeholder="Masukkan username tenan" />
+          <label for="owner-username">Username Kelompok</label>
+          <input id="owner-username" type="text" required autocomplete="username" placeholder="Masukkan username kelompok" />
         </div>
         <div class="form-group">
-          <label for="owner-password">Password Tenan</label>
+          <label for="owner-password">Password Kelompok</label>
           <input id="owner-password" type="password" required autocomplete="current-password" placeholder="Masukkan password" />
         </div>
         <button type="submit" class="btn btn-primary" style="width: 100%;">
-          Masuk ke Dashboard Tenan
+          Masuk ke Dashboard Kelompok
         </button>
       </form>
       <p class="muted" style="text-align: center; margin: 14px 0 0;">
-        Mahasiswa pengunjung? <a href="/visitor/login">Masuk lewat portal mahasiswa</a>
+        PJ Kelas? <a href="/pj/login">Masuk lewat portal PJ Kelas</a> • Mahasiswa? <a href="/visitor/login">Portal mahasiswa</a>
       </p>
     </div>
   </div>
 
-  <script src="/js/common.js?v=6"></script>
+  <script src="/js/common.js?v=12"></script>
   <script>
     (async () => {
       try {
@@ -60,7 +60,7 @@
         window.location.href = "/owner.html";
       } catch (err) {
         showToast(err.message, "error");
-        if (btn) { btn.disabled = false; btn.textContent = "Masuk ke Dashboard Tenan"; }
+        if (btn) { btn.disabled = false; btn.textContent = "Masuk ke Dashboard Kelompok"; }
       }
     });
   </script>

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dashboard Admin — ExpoQuest</title>
-  <link rel="stylesheet" href="/css/style.css?v=8" />
+  <link rel="stylesheet" href="/css/style.css?v=12" />
 </head>
 <body>
   <header class="topbar">
@@ -29,7 +29,7 @@
     <!-- Summary KPIs -->
     <section class="grid-4" style="margin-bottom: 18px;">
       <div class="kpi">
-        <div class="kpi-label">Total Tenan (IS &amp; IoT)</div>
+        <div class="kpi-label">Total Kelompok (A, B, C)</div>
         <div class="kpi-value" id="kpi-stands">0</div>
       </div>
       <div class="kpi">
@@ -54,18 +54,17 @@
       <section class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Jadwal Pameran &amp; Antrian Masuk</h2>
-            <p class="card-subtitle" id="schedule-status-text">Atur jam buka/tutup pameran (WIB) untuk mahasiswa &amp; tenan.</p>
+            <h2 class="card-title">Jadwal Streaming &amp; Antrian Masuk</h2>
+            <p class="card-subtitle" id="schedule-status-text">Atur jam buka/tutup akses (WIB) untuk mahasiswa &amp; kelompok.</p>
           </div>
         </div>
         <form id="form-settings">
           <div class="form-group" style="display:flex; align-items:center; gap:8px;">
             <input id="set-enforce" type="checkbox" style="width:auto;" />
-            <label for="set-enforce" style="margin:0;">Aktifkan pembatasan jam login mahasiswa &amp; akses tenan</label>
+            <label for="set-enforce" style="margin:0;">Aktifkan pembatasan jam login mahasiswa &amp; akses kelompok</label>
           </div>
-          <div class="form-group" style="display:flex; align-items:center; gap:8px;">
-            <input id="set-dynamic-qr" type="checkbox" style="width:auto;" />
-            <label for="set-dynamic-qr" style="margin:0;">Wajibkan QR Code Dinamis (berganti tiap 60 detik di layar tenan)</label>
+          <div class="profile-kv" style="margin-bottom: 12px;">
+            <strong>Mode Tautan Statis Aktif:</strong> Penilaian menggunakan 16 URL unik statis per kelompok (tanpa QR Code).
           </div>
           <div class="grid-2">
             <div class="form-group">
@@ -94,8 +93,8 @@
       <section class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Import Akun Massal (Excel / CSV)</h2>
-            <p class="card-subtitle">Buat atau perbarui puluhan akun <strong>Tenan</strong> dan <strong>Dosen</strong> sekaligus dari 1 file (.xlsx atau .csv) tanpa input satu per satu.</p>
+            <h2 class="card-title">Import Akun &amp; Kelompok Massal (Excel / CSV)</h2>
+            <p class="card-subtitle">Buat akun <strong>PJ Kelas</strong>, <strong>Kelompok</strong> (<code>owner</code>), dan <strong>Dosen</strong> sekaligus dari 1 file (.xlsx / .csv).</p>
           </div>
         </div>
         <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
@@ -103,7 +102,7 @@
           <a href="/api/admin/csv-template" class="btn btn-secondary btn-sm">Download Template CSV (.csv)</a>
         </div>
         <div class="profile-kv" style="margin-bottom: 12px;">
-          <strong>Format Kolom:</strong> <code>jenis_akun</code> (<code>tenan</code> / <code>dosen</code>), <code>username</code>, <code>password</code>, <code>nama</code>, <code>nip</code> (untuk dosen), <code>kode_stand</code> &amp; <code>nama_produk</code> (wajib untuk tenan), <code>kategori</code>, <code>anggota</code>, <code>deskripsi</code>, <code>fitur_aplikasi</code>, <code>limit_pengguna</code>, <code>pengguna_sasaran</code>, <code>zona</code>, <code>urutan_rute</code>.
+          <strong>Format Kolom:</strong> <code>jenis_akun</code> (<code>pj_kelas</code> / <code>kelompok</code> / <code>dosen</code>), <code>username</code>, <code>password</code>, <code>nama</code>, <code>nip</code> (untuk dosen), <code>kode_kelompok</code> &amp; <code>judul_presentasi</code> (untuk kelompok), <code>kelas</code> (<code>Kelas A</code>/<code>B</code>/<code>C</code>), <code>sesi</code> (<code>1</code>/<code>2</code>/<code>3</code>), <code>anggota</code>, <code>deskripsi</code>, <code>fitur_aplikasi</code>, <code>pengguna_sasaran</code>, <code>urutan_tampil</code>.
         </div>
         <form id="form-import-excel">
           <div class="form-group">
@@ -117,12 +116,12 @@
     </div>
 
     <div class="grid-2">
-      <!-- Tambah Akun Tenan / Dosen (Admin Only) -->
+      <!-- Tambah Akun PJ Kelas / Kelompok / Dosen (Admin Only) -->
       <section class="card admin-only" id="admin-add-card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Tambah Akun Tenan atau Dosen (Satuan)</h2>
-            <p class="card-subtitle">Untuk membuat banyak akun sekaligus, gunakan kotak <strong>Import Akun Massal</strong> di atas.</p>
+            <h2 class="card-title">Tambah Akun PJ Kelas / Kelompok / Dosen</h2>
+            <p class="card-subtitle">Admin membuat akun <strong>PJ Kelas</strong> (per kelas) atau langsung membuat akun <strong>Kelompok</strong> &amp; <strong>Dosen</strong>.</p>
           </div>
         </div>
 
@@ -131,24 +130,36 @@
             <div class="form-group">
               <label for="acc-role">Jenis Akun</label>
               <select id="acc-role" onchange="toggleAccountRoleFields()">
-                <option value="owner">Tenan (Pemilik Produk)</option>
+                <option value="pj_kelas">PJ Kelas (Pengelola Kelas)</option>
+                <option value="owner">Kelompok &amp; Profil Presentasi</option>
                 <option value="dosen">Dosen / Pimpinan</option>
               </select>
             </div>
             <div class="form-group">
-              <label for="acc-nama">Nama Tim / Nama Lengkap</label>
-              <input id="acc-nama" type="text" required placeholder="Contoh: Tim RoboCampus" />
+              <label for="acc-nama">Nama PJ Kelas / Kelompok / Dosen</label>
+              <input id="acc-nama" type="text" required placeholder="Contoh: PJ Kelas A" />
             </div>
           </div>
 
           <div class="grid-2">
             <div class="form-group">
               <label for="acc-username">Username Login</label>
-              <input id="acc-username" type="text" required placeholder="Contoh: owner5" />
+              <input id="acc-username" type="text" required placeholder="Contoh: pj_kelas_a" />
             </div>
             <div class="form-group">
               <label for="acc-password">Password</label>
               <input id="acc-password" type="password" required minlength="4" placeholder="Minimal 4 karakter" />
+            </div>
+          </div>
+
+          <div id="pj-fields">
+            <div class="form-group">
+              <label for="pj-class">Kelas yang Dikelola PJ Kelas</label>
+              <select id="pj-class">
+                <option value="Kelas A">Kelas A</option>
+                <option value="Kelas B">Kelas B</option>
+                <option value="Kelas C">Kelas C</option>
+              </select>
             </div>
           </div>
 
@@ -159,62 +170,67 @@
             </div>
           </div>
 
-          <div id="owner-fields">
+          <div id="owner-fields" class="hidden">
             <div class="grid-2">
               <div class="form-group">
-                <label for="own-stand">Kode Stand</label>
-                <input id="own-stand" type="text" placeholder="Contoh: STAND-05" />
+                <label for="own-stand">Kode Kelompok</label>
+                <input id="own-stand" type="text" placeholder="Contoh: KLP-A01" />
               </div>
               <div class="form-group">
-                <label for="own-category">Kategori Tenan</label>
+                <label for="own-category">Kelas</label>
                 <select id="own-category">
-                  <option value="IS Capstone">IS Capstone</option>
-                  <option value="IoT">IoT</option>
+                  <option value="Kelas A">Kelas A</option>
+                  <option value="Kelas B">Kelas B</option>
+                  <option value="Kelas C">Kelas C</option>
                 </select>
               </div>
             </div>
 
             <div class="grid-2">
               <div class="form-group">
-                <label for="own-product">Nama Produk</label>
-                <input id="own-product" type="text" placeholder="Contoh: RoboCleaner" />
+                <label for="own-product">Judul Presentasi / Kelompok</label>
+                <input id="own-product" type="text" placeholder="Contoh: Kelompok 1 — Sistem Monitoring" />
               </div>
               <div class="form-group">
-                <label for="own-members">Anggota Tim</label>
+                <label for="own-members">Anggota Kelompok</label>
                 <input id="own-members" type="text" placeholder="Nama anggota dipisah koma" />
               </div>
             </div>
 
             <div class="grid-2">
               <div class="form-group">
-                <label for="own-limit">Limit Pengguna</label>
-                <input id="own-limit" type="text" placeholder="Contoh: 500 pengguna" />
+                <label for="own-session">Sesi Streaming</label>
+                <select id="own-session">
+                  <option value="1">Sesi 1</option>
+                  <option value="2">Sesi 2</option>
+                  <option value="3">Sesi 3</option>
+                </select>
               </div>
               <div class="form-group">
-                <label for="own-target">Siapa yang Menggunakan</label>
-                <input id="own-target" type="text" placeholder="Contoh: Mahasiswa & Dosen" />
+                <label for="own-order">Urutan Tampil</label>
+                <input id="own-order" type="text" value="1" />
               </div>
             </div>
 
             <div class="grid-2">
               <div class="form-group">
-                <label for="own-zone">Zona Lokasi</label>
-                <input id="own-zone" type="text" value="Zona A" />
+                <label for="own-limit">Catatan Tambahan (Opsional)</label>
+                <input id="own-limit" type="text" placeholder="Opsional" />
               </div>
               <div class="form-group">
-                <label for="own-order">Urutan Rute</label>
-                <input id="own-order" type="text" value="5" />
+                <label for="own-target">Sasaran Pengguna</label>
+                <input id="own-target" type="text" placeholder="Contoh: Mahasiswa & Dosen" />
               </div>
             </div>
 
             <div class="form-group">
-              <label for="own-features">Fitur-fitur Aplikasi</label>
-              <input id="own-features" type="text" placeholder="Contoh: Scan QR, Monitoring Sensor, Laporan PDF" />
+              <label for="own-features">Poin / Fitur Utama</label>
+              <input id="own-features" type="text" placeholder="Contoh: Dashboard analitik, Laporan otomatis" />
             </div>
 
             <div class="form-group">
-              <label for="own-desc">Deskripsi Produk</label>
-              <textarea id="own-desc" placeholder="Jelaskan secara singkat keunggulan produk mahasiswa..."></textarea>
+              <label for="own-desc">Deskripsi Presentasi</label>
+              <textarea id="own-desc" placeholder="Jelaskan secara singkat topik atau karya kelompok..."></textarea>
             </div>
           </div>
 
@@ -222,23 +238,23 @@
         </form>
       </section>
 
-      <!-- Daftar Semua Tenan -->
+      <!-- Daftar Semua Kelompok -->
       <section class="card" id="stands-list-card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Daftar Seluruh Tenan (IS Capstone &amp; IoT)</h2>
-            <p class="card-subtitle">Pantau profil tenan, sentimen (+ / -), QR code, dan rating live.</p>
+            <h2 class="card-title">Daftar Seluruh Kelompok (Kelas A, B, C)</h2>
+            <p class="card-subtitle">Pantau profil kelompok, URL unik statis, sentimen (+ / -), dan rating live.</p>
           </div>
         </div>
         <div class="list-toolbar">
-          <input type="search" id="search-stands" placeholder="Cari kode stand, nama produk, atau tim..." aria-label="Cari tenan" />
+          <input type="search" id="search-stands" placeholder="Cari kode kelompok, judul, kelas, atau PJ..." aria-label="Cari kelompok" />
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Tenan &amp; Profil</th>
-                <th>Akun</th>
+                <th>Kelompok &amp; Profil</th>
+                <th>Akun Kelompok</th>
                 <th>Statistik Live</th>
                 <th>Aksi</th>
               </tr>
@@ -255,7 +271,7 @@
       <div class="tabs">
         <button type="button" class="tab-btn active" id="tab-visitors" onclick="switchAdminTab('visitors')">Mahasiswa</button>
         <button type="button" class="tab-btn" id="tab-reviews" onclick="switchAdminTab('reviews')">Ulasan &amp; Sentimen</button>
-        <button type="button" class="tab-btn" id="tab-staff" onclick="switchAdminTab('staff')">Pimpinan &amp; Dosen</button>
+        <button type="button" class="tab-btn" id="tab-staff" onclick="switchAdminTab('staff')">Pimpinan, Dosen &amp; PJ Kelas</button>
       </div>
 
       <div id="panel-visitors">
@@ -307,7 +323,7 @@
               <tr>
                 <th>Nama</th>
                 <th>Username</th>
-                <th>NIP</th>
+                <th>NIP / Kelas</th>
                 <th>Role</th>
                 <th>Aksi</th>
               </tr>
@@ -328,12 +344,13 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=10"></script>
+  <script src="/js/common.js?v=12"></script>
   <script>
     let currentUserRole = "admin";
 
     function toggleAccountRoleFields() {
       const role = document.getElementById("acc-role").value;
+      document.getElementById("pj-fields").classList.toggle("hidden", role !== "pj_kelas");
       document.getElementById("owner-fields").classList.toggle("hidden", role !== "owner");
       document.getElementById("dosen-fields").classList.toggle("hidden", role !== "dosen");
     }
@@ -345,20 +362,20 @@
       });
     }
 
-    async function previewStandQr(standCode, productName) {
-      const origin = encodeURIComponent(window.location.origin);
-      const res = await fetch(
-        `/api/admin/stand-qr?code=${encodeURIComponent(standCode)}&base_url=${origin}`,
-        { credentials: "same-origin" }
-      );
-      if (!res.ok) return showToast("Gagal memuat QR tenan.", "error");
-      document.getElementById("modal-qr-title").textContent = `${standCode} — ${productName}`;
-      document.getElementById("modal-qr-svg").innerHTML = await res.text();
-      document.getElementById("qr-modal").classList.add("open");
+    function copyStandStaticUrl(path, code) {
+      const fullUrl = `${window.location.origin}${path}`;
+      copyTextToClipboard(fullUrl, `URL ${code} disalin!`);
     }
 
-    function closeQrModal() {
-      document.getElementById("qr-modal").classList.remove("open");
+    async function deleteGroup(groupId, label) {
+      if (!confirm(`Hapus kelompok ${label}?`)) return;
+      try {
+        const res = await apiFetch(`/api/admin/groups/${groupId}`, { method: "DELETE" });
+        showToast(res.message, "success");
+        await Promise.all([loadAdminOverview(), loadLiveRanking()]);
+      } catch (err) {
+        showToast(err.message, "error");
+      }
     }
 
     async function deleteAccount(userId, label) {
@@ -397,12 +414,14 @@
       const standsBody = document.getElementById("admin-stands-tbody");
       standsBody.innerHTML = items.length
         ? items
-            .map(
-              (st) => `
+            .map((st) => {
+              const urlPath = st.review_url_path || `/r/${st.url_slug || st.stand_code}`;
+              return `
             <tr>
               <td>
                 <strong>${escapeHtml(st.product_name)}</strong>
-                <div class="muted">${escapeHtml(st.stand_code)} • ${escapeHtml(st.category)} • Rute #${st.route_order} (${escapeHtml(st.zone)})</div>
+                <div class="muted">${escapeHtml(st.stand_code)} • ${escapeHtml(st.category)} • Sesi ${st.session_number || 1}</div>
+                <div class="muted" style="font-family:monospace; font-size:0.75rem;">${escapeHtml(urlPath)}</div>
                 ${st.members ? `<div class="muted">Anggota: ${escapeHtml(st.members)}</div>` : ""}
               </td>
               <td>
@@ -415,15 +434,15 @@
               </td>
               <td>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="previewStandQr('${escapeHtml(st.stand_code)}', '${escapeHtml(st.product_name)}')">QR</button>
-                  ${currentUserRole === "admin" ? `<button type="button" class="btn btn-danger btn-sm" onclick="deleteAccount(${st.owner_id}, '${escapeHtml(st.stand_code)}')">Hapus</button>` : ""}
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="copyStandStaticUrl('${escapeHtml(urlPath)}', '${escapeHtml(st.stand_code)}')">Salin URL</button>
+                  ${currentUserRole === "admin" ? `<button type="button" class="btn btn-danger btn-sm" onclick="deleteGroup(${st.product_id}, '${escapeHtml(st.stand_code)}')">Hapus</button>` : ""}
                 </div>
               </td>
             </tr>
-          `
-            )
+          `;
+            })
             .join("")
-        : `<tr><td colspan="4" class="muted">${standsPager.query.trim() ? "Tidak ada tenan yang cocok dengan pencarian." : "Belum ada tenan terdaftar."}</td></tr>`;
+        : `<tr><td colspan="4" class="muted">${standsPager.query.trim() ? "Tidak ada kelompok yang cocok dengan pencarian." : "Belum ada kelompok terdaftar."}</td></tr>`;
 
       renderPaginationBar("stands-pagination", meta, (nextPage) => {
         standsPager.page = nextPage;
@@ -498,21 +517,24 @@
       staffPager.page = paged.page;
       document.getElementById("admin-staff-tbody").innerHTML = paged.items.length
         ? paged.items
-            .map(
-              (st) => `
+            .map((st) => {
+              const metaVal = st.role === "pj_kelas" ? (st.assigned_class || "-") : (st.nip || "-");
+              const pillCls = st.role === "admin" ? "warning" : st.role === "pj_kelas" ? "success" : "neutral";
+              const canDelete = currentUserRole === "admin" && (st.role === "dosen" || st.role === "pj_kelas");
+              return `
             <tr>
               <td><strong>${escapeHtml(st.nama)}</strong></td>
               <td>@${escapeHtml(st.username)}</td>
-              <td>${escapeHtml(st.nip || "-")}</td>
-              <td><span class="pill ${st.role === "admin" ? "warning" : "neutral"}">${escapeHtml(st.role)}</span></td>
+              <td>${escapeHtml(metaVal)}</td>
+              <td><span class="pill ${pillCls}">${escapeHtml(st.role)}</span></td>
               <td>
-                ${currentUserRole === "admin" && st.role === "dosen" ? `<button type="button" class="btn btn-danger btn-sm" onclick="deleteAccount(${st.id}, '@${escapeHtml(st.username)}')">Hapus</button>` : "-"}
+                ${canDelete ? `<button type="button" class="btn btn-danger btn-sm" onclick="deleteAccount(${st.id}, '@${escapeHtml(st.username)}')">Hapus</button>` : "-"}
               </td>
             </tr>
-          `
-            )
+          `;
+            })
             .join("")
-        : `<tr><td colspan="5" class="muted">Belum ada akun staf/dosen.</td></tr>`;
+        : `<tr><td colspan="5" class="muted">Belum ada akun staf/dosen/PJ Kelas.</td></tr>`;
 
       renderPaginationBar("staff-pagination", paged, (nextPage) => {
         staffPager.page = nextPage;
@@ -577,14 +599,12 @@
 
       if (data.settings) {
         document.getElementById("set-enforce").checked = Boolean(data.settings.enforce_schedule);
-        document.getElementById("set-dynamic-qr").checked = data.settings.require_dynamic_qr !== false;
         document.getElementById("set-start").value = data.settings.start_time || "08:00";
         document.getElementById("set-end").value = data.settings.end_time || "17:00";
         document.getElementById("set-burst").value = data.settings.queue_burst_limit ?? 5;
         document.getElementById("set-window").value = data.settings.queue_window_seconds ?? 10;
-        const qrLabel = data.settings.require_dynamic_qr !== false ? "QR Dinamis 60d Aktif" : "QR Statis Diizinkan";
         document.getElementById("schedule-status-text").textContent =
-          `${data.settings.message} (${data.settings.enforce_schedule ? "Pembatasan Jam Aktif" : "Mode Bebas / Jam Referensi"} • ${qrLabel})`;
+          `${data.settings.message} (${data.settings.enforce_schedule ? "Pembatasan Jam Aktif" : "Mode Bebas / Jam Referensi"} • Mode Tautan Statis)`;
       }
 
       if (standsPager.page === 1 && !standsPager.query.trim()) {
@@ -613,7 +633,7 @@
       e.preventDefault();
       const payload = {
         enforce_schedule: document.getElementById("set-enforce").checked,
-        require_dynamic_qr: document.getElementById("set-dynamic-qr").checked,
+        require_dynamic_qr: false,
         start_time: document.getElementById("set-start").value.trim(),
         end_time: document.getElementById("set-end").value.trim(),
         queue_burst_limit: Number(document.getElementById("set-burst").value),
@@ -683,14 +703,16 @@
         nama: document.getElementById("acc-nama").value.trim(),
         username: document.getElementById("acc-username").value.trim(),
         password: document.getElementById("acc-password").value,
+        assigned_class: document.getElementById("pj-class").value,
         nip: document.getElementById("acc-nip").value.trim(),
         stand_code: document.getElementById("own-stand").value.trim().toUpperCase(),
         category: document.getElementById("own-category").value,
+        session_number: Number(document.getElementById("own-session").value || 1),
         product_name: document.getElementById("own-product").value.trim(),
         members: document.getElementById("own-members").value.trim(),
         user_limit: document.getElementById("own-limit").value.trim(),
         target_users: document.getElementById("own-target").value.trim(),
-        zone: document.getElementById("own-zone").value.trim(),
+        zone: `Sesi ${document.getElementById("own-session").value || 1}`,
         route_order: Number(document.getElementById("own-order").value || 1),
         badge_icon: "",
         features: document.getElementById("own-features").value.trim(),
@@ -718,6 +740,7 @@
     });
 
     (async () => {
+      toggleAccountRoleFields();
       const user = await requireSession(["admin", "dosen"]);
       if (!user) return;
       currentUserRole = user.role;

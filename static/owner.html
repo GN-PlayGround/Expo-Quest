@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard Tenan — ExpoQuest</title>
-  <link rel="stylesheet" href="/css/style.css?v=9" />
+  <title>Dashboard Kelompok — ExpoQuest</title>
+  <link rel="stylesheet" href="/css/style.css?v=12" />
 </head>
 <body>
   <header class="topbar no-print">
@@ -12,12 +12,12 @@
       <div class="brand">
         <div class="brand-logo">EQ</div>
         <div>
-          <div>Dashboard Tenan</div>
-          <div class="muted" id="owner-identity">Memuat data tenan...</div>
+          <div>Dashboard Kelompok</div>
+          <div class="muted" id="owner-identity">Memuat data kelompok...</div>
         </div>
       </div>
       <div class="user-pill">
-        <span class="pill" id="stand-code-badge">STAND</span>
+        <span class="pill" id="stand-code-badge">0 Kelompok</span>
         <button type="button" class="btn btn-secondary btn-sm" onclick="logoutUser('/owner/login')">Keluar</button>
       </div>
     </div>
@@ -25,36 +25,65 @@
 
   <main class="container">
     <div class="grid-2">
-      <!-- Info Profil Tenan & QR Code -->
+      <!-- Edit Profil Kelompok -->
       <section class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title" id="product-title">Produk Karya</h2>
-            <p class="card-subtitle" id="product-category">Kategori</p>
+            <h2 class="card-title" id="group-form-title">Edit Profil Kelompok</h2>
+            <p class="card-subtitle">Perbarui judul presentasi, anggota, sesi, atau deskripsi kelompok Anda. Penambahan/penghapusan kelompok dikelola oleh PJ Kelas &amp; Admin.</p>
           </div>
         </div>
 
-        <div class="profile-kv" id="tenant-profile-details"></div>
-
-        <div style="display: flex; flex-direction: column; align-items: center; gap: 12px;">
-          <div id="qr-dynamic-badge" class="pill neutral" style="font-size: 0.85rem;">
-            Memuat status QR Dinamis...
-          </div>
-          <div class="qr-frame" id="qr-container">
-            <div class="muted">Memuat QR Code...</div>
-          </div>
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;">
-            <code id="qr-token-text" style="padding: 5px 10px; border-radius: 8px; background: var(--surface-alt); border: 1px solid var(--border); font-size: 0.85rem; letter-spacing: 0.02em;">-</code>
-            <button type="button" class="btn btn-secondary btn-sm no-print" id="btn-copy-qr-token" onclick="copyOwnerQrToken()">Salin Kode</button>
-          </div>
-          <div class="muted" id="qr-help-text" style="text-align: center;">
-            Bisa langsung discan via Kamera HP (otomatis mengarahkan ke halaman penilai tanpa mengunci URL) atau tombol <strong>Buka Kamera Scan</strong> / <strong>Foto QR</strong>.
-          </div>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;" class="no-print">
-            <button type="button" class="btn btn-primary btn-sm" onclick="openQrModal()">Perbesar di Layar</button>
-            <a id="btn-download-qr" class="btn btn-secondary btn-sm" href="#">Download SVG</a>
-          </div>
+        <div id="no-group-hint" class="profile-kv hidden">
+          Belum ada kelompok yang terhubung dengan akun ini. Hubungi PJ Kelas Anda untuk dibuatkan slot kelompok.
         </div>
+
+        <form id="form-owner-group">
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="grp-category">Kelas</label>
+              <input id="grp-category" type="text" disabled value="Kelas A" />
+            </div>
+            <div class="form-group">
+              <label for="grp-session">Jadwal Sesi Streaming</label>
+              <select id="grp-session">
+                <option value="1">Sesi 1</option>
+                <option value="2">Sesi 2</option>
+                <option value="3">Sesi 3</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="grp-code">Kode Kelompok</label>
+              <input id="grp-code" type="text" disabled placeholder="KLP-A01" />
+            </div>
+            <div class="form-group">
+              <label for="grp-order">Urutan Tampil</label>
+              <input id="grp-order" type="text" value="1" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="grp-name">Nama Kelompok / Judul Presentasi</label>
+            <input id="grp-name" type="text" required placeholder="Contoh: Kelompok 1 — Sistem Monitoring Belajar" />
+          </div>
+
+          <div class="form-group">
+            <label for="grp-members">Anggota Kelompok</label>
+            <input id="grp-members" type="text" placeholder="Contoh: Andi, Budi, Citra, ..." />
+          </div>
+
+          <div class="form-group">
+            <label for="grp-desc">Deskripsi Singkat Materi</label>
+            <textarea id="grp-desc" placeholder="Ringkasan topik atau karya yang dipresentasikan..."></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="btn-save-group" style="width: 100%;">
+            Simpan Perubahan Profil
+          </button>
+        </form>
       </section>
 
       <!-- Statistik Rating 1-10 Bintang -->
@@ -62,7 +91,7 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">Statistik Penilaian (Skala 1–10 Bintang)</h2>
-            <p class="card-subtitle">Ringkasan skor &amp; sebaran nilai untuk tenan Anda.</p>
+            <p class="card-subtitle" id="stats-scope-subtitle">Ringkasan penilaian untuk kelompok Anda.</p>
           </div>
         </div>
 
@@ -72,7 +101,7 @@
             <div class="kpi-value" id="stat-avg-rating">0.00 / 10</div>
           </div>
           <div class="kpi" style="box-shadow: none; background: var(--surface-alt);">
-            <div class="kpi-label">Total Pengunjung Penilai</div>
+            <div class="kpi-label">Total Penilai Masuk</div>
             <div class="kpi-value" id="stat-review-count">0</div>
             <div class="muted">Masukan diterima</div>
           </div>
@@ -82,171 +111,100 @@
       </section>
     </div>
 
+    <!-- Daftar Kelompok & URL Unik Statis -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Profil &amp; Tautan Unik Statis Kelompok</h2>
+          <p class="card-subtitle">Salin URL unik kelompok Anda untuk dibagikan di chat streaming (tetap aktif meski presentasi selesai).</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="copyAllGroupUrls()">Salin URL</button>
+      </div>
+      <div id="owner-groups-list"></div>
+    </section>
+
     <!-- Ulasan Anonim + Sentimen -->
     <section class="card">
       <div class="card-header">
         <div>
-          <h2 class="card-title">Masukan Pengunjung (Anonim)</h2>
+          <h2 class="card-title">Masukan Penilai (Anonim)</h2>
           <p class="card-subtitle">Identitas mahasiswa disembunyikan; keyword positif &amp; negatif otomatis ditandai.</p>
         </div>
         <span class="pill neutral">Mode Anonim Aktif</span>
       </div>
       <div class="list-toolbar">
-        <input type="search" id="owner-reviews-search" placeholder="Cari isi komentar pengunjung..." aria-label="Cari masukan pengunjung" />
+        <select id="owner-group-filter" style="flex: 0 1 260px;" aria-label="Filter kelompok">
+          <option value="">Semua Kelompok Saya</option>
+        </select>
+        <input type="search" id="owner-reviews-search" placeholder="Cari isi komentar..." aria-label="Cari masukan penilai" />
       </div>
       <div id="anonymous-reviews-list"></div>
       <div id="owner-reviews-pagination"></div>
     </section>
   </main>
 
-  <div class="modal-backdrop" id="qr-modal" onclick="if(event.target === this) closeQrModal()">
-    <div class="modal-card">
-      <h2 id="modal-product-name" style="margin: 0 0 4px;">Nama Produk</h2>
-      <p class="muted" id="modal-stand-code" style="margin: 0 0 8px;">Kode Stand</p>
-      <div id="modal-qr-badge" class="pill neutral" style="margin-bottom: 12px; font-size: 0.85rem;">QR Dinamis</div>
-      <div id="modal-qr-svg" style="display: flex; justify-content: center; margin-bottom: 12px;"></div>
-      <div style="margin-bottom: 10px;">
-        <code id="modal-qr-token" style="padding: 5px 10px; border-radius: 8px; background: var(--surface-alt); border: 1px solid var(--border); font-size: 0.88rem;">-</code>
-      </div>
-      <p style="font-size: 0.9rem; margin: 0 0 16px;">Scan QR Code ini atau masukkan kode di atas untuk memberi rating bintang (1–10) dan masukan!</p>
-      <div style="display: flex; gap: 8px; justify-content: center;" class="no-print">
-        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Cetak Poster</button>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="closeQrModal()">Tutup</button>
-      </div>
-    </div>
-  </div>
-
-  <script src="/js/common.js?v=10"></script>
+  <script src="/js/common.js?v=12"></script>
   <script>
-    let cachedQrSvg = "";
-    let qrState = {
-      requireDynamic: true,
-      slotSeconds: 60,
-      secondsRemaining: 60,
-      standCode: "",
-      currentToken: "",
-      refreshing: false,
-      timerId: null,
-    };
-
-    function updateQrCountdownUi() {
-      const badgeEl = document.getElementById("qr-dynamic-badge");
-      const modalBadgeEl = document.getElementById("modal-qr-badge");
-      const helpEl = document.getElementById("qr-help-text");
-      const dlEl = document.getElementById("btn-download-qr");
-      if (qrState.requireDynamic) {
-        const text = `QR Dinamis Aktif • Berganti dalam ${qrState.secondsRemaining}d`;
-        badgeEl.className = "pill success";
-        badgeEl.textContent = text;
-        if (modalBadgeEl) {
-          modalBadgeEl.className = "pill success";
-          modalBadgeEl.textContent = text;
-        }
-        helpEl.textContent = "Bisa langsung discan via Kamera HP (otomatis mengarahkan ke halaman penilai tanpa mengunci URL) atau tombol Buka Kamera Scan / Foto QR. Berganti tiap 60 detik.";
-        dlEl.classList.add("hidden");
-      } else {
-        const text = "Mode QR Statis (Bebas Lokasi)";
-        badgeEl.className = "pill neutral";
-        badgeEl.textContent = text;
-        if (modalBadgeEl) {
-          modalBadgeEl.className = "pill neutral";
-          modalBadgeEl.textContent = text;
-        }
-        helpEl.textContent = "Mode QR statis aktif. Bisa langsung discan lewat Kamera HP atau tombol scan di halaman penilai.";
-        dlEl.classList.remove("hidden");
-      }
-    }
-
-    async function refreshOwnerQr(standCode) {
-      if (!standCode || qrState.refreshing) return;
-      qrState.refreshing = true;
-      try {
-        const origin = encodeURIComponent(window.location.origin);
-        const qrRes = await fetch(`/api/owner/qr?base_url=${origin}&t=${Date.now()}`, { credentials: "same-origin" });
-        if (qrRes.ok) {
-          cachedQrSvg = await qrRes.text();
-          const headerSec = Number(qrRes.headers.get("X-QR-Seconds-Remaining"));
-          if (Number.isFinite(headerSec) && headerSec > 0) {
-            qrState.secondsRemaining = headerSec;
-          } else {
-            qrState.secondsRemaining = qrState.slotSeconds || 60;
-          }
-          const headerToken = (qrRes.headers.get("X-QR-Token") || "").trim() || standCode;
-          qrState.currentToken = headerToken;
-          document.getElementById("qr-token-text").textContent = headerToken;
-          const modalTokenEl = document.getElementById("modal-qr-token");
-          if (modalTokenEl) modalTokenEl.textContent = headerToken;
-
-          const subLabel = qrState.requireDynamic
-            ? `<strong>Kode Stand: ${escapeHtml(standCode)}</strong> <span class="muted">(QR berubah otomatis)</span>`
-            : `<strong>Kode: ${escapeHtml(standCode)}</strong>`;
-          document.getElementById("qr-container").innerHTML = cachedQrSvg + subLabel;
-          if (document.getElementById("qr-modal").classList.contains("open")) {
-            document.getElementById("modal-qr-svg").innerHTML = cachedQrSvg;
-          }
-          updateQrCountdownUi();
-        }
-        document.getElementById("btn-download-qr").href = `/api/owner/qr?base_url=${origin}&download=1`;
-      } finally {
-        qrState.refreshing = false;
-      }
-    }
-
-    function startQrTicker() {
-      if (qrState.timerId) {
-        clearInterval(qrState.timerId);
-        qrState.timerId = null;
-      }
-      updateQrCountdownUi();
-      if (!qrState.requireDynamic) return;
-      qrState.timerId = setInterval(async () => {
-        if (qrState.secondsRemaining > 1) {
-          qrState.secondsRemaining -= 1;
-          updateQrCountdownUi();
-        } else {
-          await refreshOwnerQr(qrState.standCode);
-        }
-      }, 1000);
-    }
-
-    function openQrModal() {
-      document.getElementById("modal-qr-svg").innerHTML = cachedQrSvg;
-      const modalTokenEl = document.getElementById("modal-qr-token");
-      if (modalTokenEl && qrState.currentToken) {
-        modalTokenEl.textContent = qrState.currentToken;
-      }
-      updateQrCountdownUi();
-      document.getElementById("qr-modal").classList.add("open");
-    }
-
-    function closeQrModal() {
-      document.getElementById("qr-modal").classList.remove("open");
-    }
-
-    async function copyOwnerQrToken() {
-      const token = qrState.currentToken || qrState.standCode;
-      if (!token) return;
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(token);
-        } else {
-          const ta = document.createElement("textarea");
-          ta.value = token;
-          ta.style.position = "fixed";
-          ta.style.opacity = "0";
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand("copy");
-          ta.remove();
-        }
-        showToast(`Kode QR disalin: ${token}`, "success");
-      } catch (_) {
-        showToast(`Salin manual kode: ${token}`, "info");
-      }
-    }
-
-    let ownerReviewState = { page: 1, pageSize: 8, query: "" };
+    let cachedOwnerData = null;
+    let editingGroupId = null;
+    let ownerReviewState = { page: 1, pageSize: 10, query: "", groupId: "" };
     let ownerSearchTimer = null;
+
+    function buildAbsoluteGroupUrl(g) {
+      const path = g.review_url_path || `/r/${g.url_slug || g.stand_code}`;
+      return `${window.location.origin}${path}`;
+    }
+
+    function copyGroupUrl(url, label) {
+      copyTextToClipboard(url, `URL ${label} disalin! Siap dibagikan ke chat streaming.`);
+    }
+
+    function copyAllGroupUrls() {
+      const groups = (cachedOwnerData && cachedOwnerData.groups) || [];
+      if (!groups.length) {
+        showToast("Belum ada kelompok untuk disalin.", "info");
+        return;
+      }
+      const lines = groups.map(
+        (g) => `${g.stand_code} — ${g.product_name} (${g.category}, Sesi ${g.session_number}): ${buildAbsoluteGroupUrl(g)}`
+      );
+      copyTextToClipboard(lines.join("\n"), `${groups.length} URL kelompok berhasil disalin!`);
+    }
+
+    function populateEditForm(g, scrollTop = false) {
+      if (!g) return;
+      editingGroupId = g.id;
+      document.getElementById("group-form-title").textContent = `Edit Profil Kelompok (${g.stand_code})`;
+      document.getElementById("grp-category").value = g.category || "Kelas A";
+      document.getElementById("grp-session").value = String(g.session_number || 1);
+      document.getElementById("grp-code").value = g.stand_code || "";
+      document.getElementById("grp-order").value = String(g.route_order || 1);
+      document.getElementById("grp-name").value = g.product_name || "";
+      document.getElementById("grp-members").value = g.members || "";
+      document.getElementById("grp-desc").value = g.description || "";
+      if (scrollTop) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    }
+
+    function startEditGroup(groupId) {
+      const groups = (cachedOwnerData && cachedOwnerData.groups) || [];
+      const g = groups.find((item) => item.id === groupId);
+      populateEditForm(g, true);
+    }
+
+    function filterReviewsByGroup(groupId) {
+      ownerReviewState.groupId = String(groupId || "");
+      ownerReviewState.page = 1;
+      document.getElementById("owner-group-filter").value = ownerReviewState.groupId;
+      loadOwnerDashboard().catch((err) => showToast(err.message, "error"));
+    }
+
+    document.getElementById("owner-group-filter").addEventListener("change", (e) => {
+      ownerReviewState.groupId = e.target.value;
+      ownerReviewState.page = 1;
+      loadOwnerDashboard().catch((err) => showToast(err.message, "error"));
+    });
 
     document.getElementById("owner-reviews-search").addEventListener("input", (e) => {
       ownerReviewState.query = e.target.value;
@@ -257,38 +215,118 @@
       }, 280);
     });
 
+    document.getElementById("form-owner-group").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (editingGroupId === null) {
+        showToast("Tidak ada kelompok untuk diperbarui.", "error");
+        return;
+      }
+      const payload = {
+        session_number: Number(document.getElementById("grp-session").value || 1),
+        route_order: Number(document.getElementById("grp-order").value || 1),
+        product_name: document.getElementById("grp-name").value.trim(),
+        members: document.getElementById("grp-members").value.trim(),
+        description: document.getElementById("grp-desc").value.trim(),
+      };
+      const btn = document.getElementById("btn-save-group");
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Menyimpan...";
+      try {
+        const res = await apiFetch(`/api/owner/groups/${editingGroupId}`, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        });
+        showToast(res.message, "success");
+        await loadOwnerDashboard();
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    });
+
     async function loadOwnerDashboard() {
       const qs = new URLSearchParams({
         page: String(ownerReviewState.page),
         page_size: String(ownerReviewState.pageSize),
         q: ownerReviewState.query.trim(),
+        group_id: ownerReviewState.groupId,
       });
       const data = await apiFetch(`/api/owner/dashboard?${qs.toString()}`);
-      const { owner, product, stats, reviews, reviews_pagination, qr_mode } = data;
+      cachedOwnerData = data;
+      const { owner, groups, selected_group_id, stats, reviews, reviews_pagination } = data;
 
       document.getElementById("owner-identity").textContent = `${owner.nama} (@${owner.username})`;
-      document.getElementById("stand-code-badge").textContent = product.stand_code;
-      document.getElementById("product-title").textContent = product.product_name;
-      document.getElementById("product-category").textContent = `${product.category} • Kode: ${product.stand_code} • ${product.zone}`;
+      document.getElementById("stand-code-badge").textContent = `${groups.length} Kelompok`;
 
-      document.getElementById("tenant-profile-details").innerHTML = `
-        <div><strong>Deskripsi:</strong> ${escapeHtml(product.description)}</div>
-        ${product.members ? `<div style="margin-top:4px;"><strong>Anggota:</strong> ${escapeHtml(product.members)}</div>` : ""}
-        ${product.features ? `<div style="margin-top:4px;"><strong>Fitur Aplikasi:</strong> ${escapeHtml(product.features)}</div>` : ""}
-        ${product.user_limit ? `<div style="margin-top:4px;"><strong>Limit Pengguna:</strong> ${escapeHtml(product.user_limit)}</div>` : ""}
-        ${product.target_users ? `<div style="margin-top:4px;"><strong>Pengguna:</strong> ${escapeHtml(product.target_users)}</div>` : ""}
-      `;
+      const formEl = document.getElementById("form-owner-group");
+      const hintEl = document.getElementById("no-group-hint");
+      if (!groups.length) {
+        formEl.classList.add("hidden");
+        hintEl.classList.remove("hidden");
+        editingGroupId = null;
+      } else {
+        formEl.classList.remove("hidden");
+        hintEl.classList.add("hidden");
+        const activeGrp = groups.find((g) => g.id === editingGroupId) || groups[0];
+        populateEditForm(activeGrp, false);
+      }
 
-      document.getElementById("modal-product-name").textContent = product.product_name;
-      document.getElementById("modal-stand-code").textContent = `Stand ${product.stand_code} • ${product.category}`;
+      const filterSelect = document.getElementById("owner-group-filter");
+      const currentVal = selected_group_id ? String(selected_group_id) : "";
+      filterSelect.innerHTML =
+        `<option value="">Semua Kelompok (${groups.length})</option>` +
+        groups
+          .map(
+            (g) =>
+              `<option value="${g.id}">${escapeHtml(g.stand_code)} — ${escapeHtml(g.product_name)} (${g.review_count})</option>`
+          )
+          .join("");
+      filterSelect.value = currentVal;
 
-      qrState.standCode = product.stand_code;
-      qrState.requireDynamic = qr_mode ? Boolean(qr_mode.require_dynamic_qr) : true;
-      qrState.slotSeconds = qr_mode && qr_mode.slot_seconds ? Number(qr_mode.slot_seconds) : 60;
-      qrState.secondsRemaining = qr_mode && qr_mode.seconds_remaining ? Number(qr_mode.seconds_remaining) : 60;
+      const selectedGrp = groups.find((g) => String(g.id) === currentVal);
+      document.getElementById("stats-scope-subtitle").textContent = selectedGrp
+        ? `Statistik khusus ${selectedGrp.stand_code} — ${selectedGrp.product_name}`
+        : `Ringkasan penilaian untuk kelompok Anda.`;
 
-      await refreshOwnerQr(product.stand_code);
-      startQrTicker();
+      const groupsRoot = document.getElementById("owner-groups-list");
+      groupsRoot.innerHTML = groups.length
+        ? groups
+            .map((g) => {
+              const fullUrl = buildAbsoluteGroupUrl(g);
+              return `
+                <div class="route-step" style="margin-bottom: 12px;">
+                  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+                    <div>
+                      <span class="pill">${escapeHtml(g.stand_code)}</span>
+                      <span class="pill neutral">${escapeHtml(g.category)}</span>
+                      <span class="pill warning">Sesi ${g.session_number}</span>
+                      <strong style="display:block; margin-top:6px; font-size:1rem;">${escapeHtml(g.product_name)}</strong>
+                      ${g.members ? `<div class="muted">Anggota: ${escapeHtml(g.members)}</div>` : ""}
+                      ${g.description ? `<div class="muted">${escapeHtml(g.description)}</div>` : ""}
+                    </div>
+                    <div style="text-align:right;">
+                      <div>${renderStarsText(g.avg_rating)}</div>
+                      <div class="muted">${g.review_count} penilai</div>
+                    </div>
+                  </div>
+                  <div class="url-box" style="margin-bottom:8px;">
+                    <span class="url-code">${escapeHtml(fullUrl)}</span>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="copyGroupUrl('${escapeHtml(fullUrl)}', '${escapeHtml(g.stand_code)}')">
+                      ${uiIcon("copy", 14)} Salin URL
+                    </button>
+                  </div>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="filterReviewsByGroup(${g.id})">Lihat Ulasan (${g.review_count})</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="startEditGroup(${g.id})">Edit Profil</button>
+                  </div>
+                </div>
+              `;
+            })
+            .join("")
+        : `<p class="muted">Belum ada kelompok terdaftar pada akun ini. Hubungi PJ Kelas Anda.</p>`;
 
       document.getElementById("stat-avg-rating").textContent = `${Number(stats.avg_rating).toFixed(2)} / 10`;
       document.getElementById("stat-review-count").textContent = stats.review_count;
@@ -311,7 +349,7 @@
       const listEl = document.getElementById("anonymous-reviews-list");
       const meta = reviews_pagination || {
         page: 1,
-        page_size: 8,
+        page_size: 10,
         total: reviews.length,
         total_pages: 1,
       };
@@ -324,7 +362,10 @@
               return `
             <div class="review-item">
               <div class="review-meta">
-                <strong>Pengunjung Anonim #${Math.max(1, displayNum)}</strong>
+                <div>
+                  <strong>Penilai Anonim #${Math.max(1, displayNum)}</strong>
+                  <span class="pill neutral" style="font-size:0.72rem; padding:1px 8px; margin-left:6px;">${escapeHtml(r.stand_code)} • ${escapeHtml(r.product_name)}</span>
+                </div>
                 <div>${renderStarsText(r.rating)}</div>
               </div>
               <div>${escapeHtml(r.comment)}</div>
@@ -334,7 +375,7 @@
           `;
             })
             .join("")
-        : `<p class="muted">${ownerReviewState.query.trim() ? "Tidak ada masukan yang cocok dengan pencarian." : "Belum ada ulasan yang masuk untuk stand ini."}</p>`;
+        : `<p class="muted">${ownerReviewState.query.trim() ? "Tidak ada masukan yang cocok dengan pencarian." : "Belum ada ulasan yang masuk."}</p>`;
 
       renderPaginationBar("owner-reviews-pagination", meta, (nextPage) => {
         ownerReviewState.page = nextPage;

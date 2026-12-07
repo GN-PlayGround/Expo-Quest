@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Portal PJ Kelas — ExpoQuest</title>
+  <link rel="stylesheet" href="/css/style.css?v=12" />
+</head>
+<body>
+  <div class="auth-shell">
+    <div class="hero-banner">
+      <div class="brand-logo" style="margin: 0 auto; width: 50px; height: 50px; font-size: 1.1rem;">EQ</div>
+      <h1>ExpoQuest — Portal PJ Kelas</h1>
+      <p>Masuk untuk membuat &amp; mengelola akun kelompok di kelas Anda, membagikan URL unik, serta memantau ulasan secara anonim.</p>
+    </div>
+
+    <div class="card">
+      <form id="form-pj-login">
+        <div class="form-group">
+          <label for="pj-username">Username PJ Kelas</label>
+          <input id="pj-username" type="text" required autocomplete="username" placeholder="Masukkan username PJ Kelas" />
+        </div>
+        <div class="form-group">
+          <label for="pj-password">Password PJ Kelas</label>
+          <input id="pj-password" type="password" required autocomplete="current-password" placeholder="Masukkan password" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">
+          Masuk ke Dashboard PJ Kelas
+        </button>
+      </form>
+      <p class="muted" style="text-align: center; margin: 14px 0 0;">
+        Akun kelompok? <a href="/owner/login">Masuk lewat portal kelompok</a>
+      </p>
+    </div>
+  </div>
+
+  <script src="/js/common.js?v=12"></script>
+  <script>
+    (async () => {
+      try {
+        const res = await apiFetch("/api/me");
+        redirectByRole(res.user.role);
+      } catch (_) {}
+    })();
+
+    document.getElementById("form-pj-login").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        username: document.getElementById("pj-username").value.trim(),
+        password: document.getElementById("pj-password").value,
+      };
+      const btn = e.target.querySelector('button[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = "Memeriksa..."; }
+      try {
+        const res = await apiFetch("/api/pj/login", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        showToast(res.message, "success");
+        window.location.href = "/pj.html";
+      } catch (err) {
+        showToast(err.message, "error");
+        if (btn) { btn.disabled = false; btn.textContent = "Masuk ke Dashboard PJ Kelas"; }
+      }
+    });
+  </script>
+</body>
+</html>

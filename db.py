@@ -163,34 +163,63 @@ def _preflight_database() -> None:
         ) from exc
 
 
+def generate_unique_url_slug(stand_code: str) -> str:
+    """Generate a static, non-sequential URL slug for a presentation group."""
+    cleaned = "".join(ch.lower() if ch.isalnum() else "-" for ch in (stand_code or "grp")).strip("-")
+    while "--" in cleaned:
+        cleaned = cleaned.replace("--", "-")
+    prefix = (cleaned[:14] or "grp").strip("-")
+    return f"{prefix}-{secrets.token_hex(3)}"
+
+
 def _migrate_existing_schema(conn: Connection[dict[str, Any]]) -> None:
     """Safely upgrade existing PostgreSQL tables from earlier versions."""
-    # Allow role = 'dosen' in users
+    # Allow role = 'dosen' and 'pj_kelas' in users
     conn.execute("ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check")
     conn.execute(
-        "ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('visitor', 'owner', 'admin', 'dosen'))"
+        "ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('visitor', 'owner', 'pj_kelas', 'admin', 'dosen'))"
     )
     conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS nip TEXT")
+    conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS assigned_class TEXT")
     conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS device_id TEXT")
     conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_path TEXT")
+    conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS has_shared BOOLEAN NOT NULL DEFAULT FALSE")
     conn.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_device_visitor ON users (device_id) WHERE role = 'visitor' AND device_id IS NOT NULL"
     )
 
-    # Tenant rich profile fields
+    # Group presentation profile fields (3 classes x 3 sessions + static unique URL slug)
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS members TEXT NOT NULL DEFAULT ''")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS features TEXT NOT NULL DEFAULT ''")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS user_limit TEXT NOT NULL DEFAULT ''")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS target_users TEXT NOT NULL DEFAULT ''")
-    conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS zone TEXT NOT NULL DEFAULT 'Zona A'")
+    conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS zone TEXT NOT NULL DEFAULT 'Sesi 1'")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS route_order INTEGER NOT NULL DEFAULT 1")
-
-    # Normalize legacy categories to IS Capstone / IoT
+    conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS session_number INTEGER NOT NULL DEFAULT 1")
+    conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS url_slug TEXT NOT NULL DEFAULT ''")
     conn.execute(
-        "UPDATE products SET category = 'IoT' WHERE category NOT IN ('IS Capstone', 'IoT') AND (LOWER(category) LIKE '%iot%' OR LOWER(category) LIKE '%tekno%' OR LOWER(category) LIKE '%agro%' OR LOWER(category) LIKE '%robo%')"
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_products_url_slug ON products (LOWER(url_slug)) WHERE url_slug <> ''"
+    )
+
+    # Backfill static url_slug for any group rows missing one
+    missing_slugs = conn.execute(
+        "SELECT id, stand_code FROM products WHERE url_slug IS NULL OR url_slug = ''"
+    ).fetchall()
+    for row in missing_slugs:
+        conn.execute(
+            "UPDATE products SET url_slug = %s WHERE id = %s",
+            (generate_unique_url_slug(row["stand_code"]), row["id"]),
+        )
+
+    # Normalize categories to Kelas A / Kelas B / Kelas C
+    conn.execute(
+        "UPDATE products SET category = 'Kelas C' WHERE category NOT IN ('Kelas A', 'Kelas B', 'Kelas C') AND (LOWER(category) LIKE '%kelas c%' OR LOWER(category) = 'c')"
     )
     conn.execute(
-        "UPDATE products SET category = 'IS Capstone' WHERE category NOT IN ('IS Capstone', 'IoT')"
+        "UPDATE products SET category = 'Kelas B' WHERE category NOT IN ('Kelas A', 'Kelas B', 'Kelas C') AND (LOWER(category) LIKE '%kelas b%' OR LOWER(category) = 'b')"
+    )
+    conn.execute(
+        "UPDATE products SET category = 'Kelas A' WHERE category NOT IN ('Kelas A', 'Kelas B', 'Kelas C')"
     )
 
     # Reviews rating constraint (1..10 stars) & sentiment keyword columns
@@ -240,9 +269,9 @@ def _migrate_existing_schema(conn: Connection[dict[str, Any]]) -> None:
         "ALTER TABLE ranking_meta ADD COLUMN IF NOT EXISTS snapshot_payload_json TEXT NOT NULL DEFAULT '{}'"
     )
 
-    # Dynamic QR setting & secret on exhibition_settings
+    # Dynamic QR setting & secret on exhibition_settings (default FALSE for static URL mode)
     conn.execute(
-        "ALTER TABLE exhibition_settings ADD COLUMN IF NOT EXISTS require_dynamic_qr BOOLEAN NOT NULL DEFAULT TRUE"
+        "ALTER TABLE exhibition_settings ADD COLUMN IF NOT EXISTS require_dynamic_qr BOOLEAN NOT NULL DEFAULT FALSE"
     )
     conn.execute(
         "ALTER TABLE exhibition_settings ADD COLUMN IF NOT EXISTS qr_secret TEXT NOT NULL DEFAULT ''"
@@ -259,17 +288,19 @@ def init_db() -> None:
         """
         CREATE TABLE IF NOT EXISTS users (
             id SERIAL PRIMARY KEY,
-            role TEXT NOT NULL CHECK (role IN ('visitor', 'owner', 'admin', 'dosen')),
+            role TEXT NOT NULL CHECK (role IN ('visitor', 'owner', 'pj_kelas', 'admin', 'dosen')),
             username TEXT NOT NULL UNIQUE,
             password_hash TEXT,
             password_salt TEXT,
             nama TEXT NOT NULL,
             nim TEXT UNIQUE,
             nip TEXT,
+            assigned_class TEXT,
             fakultas TEXT,
             prodi TEXT,
             device_id TEXT,
             avatar_path TEXT,
+            has_shared BOOLEAN NOT NULL DEFAULT FALSE,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
         """,
@@ -289,14 +320,16 @@ def init_db() -> None:
             id SERIAL PRIMARY KEY,
             owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             stand_code TEXT NOT NULL UNIQUE,
+            url_slug TEXT NOT NULL DEFAULT '',
             product_name TEXT NOT NULL,
             category TEXT NOT NULL,
+            session_number INTEGER NOT NULL DEFAULT 1,
             members TEXT NOT NULL DEFAULT '',
             description TEXT NOT NULL,
             features TEXT NOT NULL DEFAULT '',
             user_limit TEXT NOT NULL DEFAULT '',
             target_users TEXT NOT NULL DEFAULT '',
-            zone TEXT NOT NULL DEFAULT 'Zona A',
+            zone TEXT NOT NULL DEFAULT 'Sesi 1',
             route_order INTEGER NOT NULL DEFAULT 1,
             badge_name TEXT NOT NULL,
             badge_icon TEXT NOT NULL,
@@ -328,7 +361,7 @@ def init_db() -> None:
             end_time TEXT NOT NULL DEFAULT '17:00',
             queue_burst_limit INTEGER NOT NULL DEFAULT 5,
             queue_window_seconds INTEGER NOT NULL DEFAULT 10,
-            require_dynamic_qr BOOLEAN NOT NULL DEFAULT TRUE,
+            require_dynamic_qr BOOLEAN NOT NULL DEFAULT FALSE,
             qr_secret TEXT NOT NULL DEFAULT '',
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
@@ -373,7 +406,7 @@ def _seed_defaults(conn: Connection[dict[str, Any]]) -> None:
     conn.execute(
         """
         INSERT INTO exhibition_settings (id, enforce_schedule, start_time, end_time, queue_burst_limit, queue_window_seconds, require_dynamic_qr, qr_secret)
-        VALUES (1, FALSE, '08:00', '17:00', 5, 10, TRUE, %s)
+        VALUES (1, FALSE, '08:00', '17:00', 5, 10, FALSE, %s)
         ON CONFLICT (id) DO NOTHING
         """,
         (secrets.token_hex(24),),
@@ -492,9 +525,10 @@ def load_stand_documents(
 ) -> tuple[list[StandDocument], dict[int, list[dict[str, Any]]]]:
     products = conn.execute(
         """
-        SELECT id, stand_code, product_name, category, description, features, badge_icon
+        SELECT id, stand_code, url_slug, product_name, category, session_number,
+               description, features, badge_icon
         FROM products
-        ORDER BY route_order ASC, id ASC
+        ORDER BY session_number ASC, route_order ASC, id ASC
         """
     ).fetchall()
     reviews = conn.execute(
@@ -542,8 +576,10 @@ def load_stand_documents(
             StandDocument(
                 product_id=pid,
                 stand_code=p["stand_code"],
+                url_slug=p.get("url_slug") or "",
                 product_name=p["product_name"],
                 category=p["category"],
+                session_number=int(p.get("session_number") or 1),
                 description=p["description"],
                 features=p.get("features") or "",
                 badge_icon=p["badge_icon"],
@@ -657,6 +693,7 @@ def ensure_ranking_snapshot(force: bool = False) -> dict[str, Any]:
                 "interval_seconds": int(meta_row["interval_seconds"]),
                 "global_query_terms": payload.get("global_query_terms", []),
                 "rankings": payload.get("rankings", []),
-                "is_capstone_rankings": payload.get("is_capstone_rankings", []),
-                "iot_rankings": payload.get("iot_rankings", []),
+                "kelas_a_rankings": payload.get("kelas_a_rankings", []),
+                "kelas_b_rankings": payload.get("kelas_b_rankings", []),
+                "kelas_c_rankings": payload.get("kelas_c_rankings", []),
             }

@@ -18,7 +18,8 @@ STOPWORDS = frozenset(
         "tentang", "seperti", "hanya", "namun", "tetapi", "tapi", "jika",
         "bila", "kalau", "ketika", "setelah", "sebelum", "seluruh", "semua",
         "banyak", "sedikit", "cukup", "nya", "pun", "lah", "kah", "stand",
-        "stan", "booth", "pameran", "produk", "karya", "aplikasi", "the", "and",
+        "stan", "booth", "pameran", "produk", "karya", "aplikasi", "kelompok",
+        "presentasi", "persentasi", "kelas", "sesi", "the", "and",
         "for", "with", "this", "that", "are", "was", "were", "from", "into",
     }
 )
@@ -30,8 +31,11 @@ POSITIVE_WORDS = frozenset(
         "efisien", "canggih", "jelas", "menarik", "responsif", "lengkap",
         "berguna", "praktis", "rekomendasi", "memukau", "unggul", "lancar",
         "nyaman", "intuitif", "baik", "luar", "terbaik", "profesional", "solid",
+        "komunikatif", "informatif", "terstruktur", "runtut", "lantang",
+        "interaktif", "menguasai", "antusias", "tepat", "memahami",
         "good", "great", "awesome", "helpful", "fast", "clean", "innovative",
         "useful", "accurate", "smart", "amazing", "best", "smooth", "friendly",
+        "engaging", "clear", "structured", "confident",
     }
 )
 
@@ -41,14 +45,70 @@ NEGATIVE_WORDS = frozenset(
         "bingung", "membingungkan", "ribet", "mahal", "crash", "lag", "kecil",
         "buram", "gagal", "berantakan", "terbatas", "kasar", "monoton", "macet",
         "telat", "delay", "kurang", "minim", "bocor", "rusak", "panas", "berat",
+        "pelan", "gugup", "terbata", "berbelit", "kaku", "putus", "bising",
+        "mendengung", "membosankan", "pasif",
         "bad", "slow", "hard", "confusing", "broken", "fail", "laggy", "noisy",
-        "unstable", "weak", "poor", "ugly", "incomplete",
+        "unstable", "weak", "poor", "ugly", "incomplete", "unclear", "rushed", "boring",
     }
 )
 
 NEGATIONS = frozenset({"tidak", "tak", "kurang", "belum", "bukan", "jangan", "no", "not"})
 
 TOKEN_RE = re.compile(r"[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)?")
+WORD_RE = re.compile(r"[a-zA-Z0-9\u00C0-\u024F]+(?:-[a-zA-Z0-9\u00C0-\u024F]+)*")
+
+
+def extract_words(text: str) -> list[str]:
+    """Return lowercased word tokens for word-count and duplicate-review checks."""
+    if not text:
+        return []
+    return [m.group(0).lower() for m in WORD_RE.finditer(text)]
+
+
+def count_words(text: str) -> int:
+    """Count words in a review comment."""
+    return len(extract_words(text))
+
+
+def count_unique_deep_reviews(comments: list[str], min_words: int = 12) -> int:
+    """Count deep reviews (>= min_words) that are not copy-paste duplicates."""
+    accepted_texts: list[str] = []
+    accepted_word_sets: list[set[str]] = []
+    accepted_shingles: list[set[tuple[str, ...]]] = []
+
+    for raw in comments:
+        words = extract_words(raw)
+        if len(words) < min_words:
+            continue
+        norm_text = " ".join(words)
+        if norm_text in accepted_texts:
+            continue
+
+        word_set = set(words)
+        shingles = (
+            {tuple(words[i : i + 3]) for i in range(len(words) - 2)}
+            if len(words) >= 3
+            else set()
+        )
+
+        is_duplicate = False
+        for prev_words, prev_shingles in zip(accepted_word_sets, accepted_shingles):
+            if shingles and prev_shingles:
+                union_s = len(shingles | prev_shingles)
+                if union_s > 0 and (len(shingles & prev_shingles) / union_s) >= 0.50:
+                    is_duplicate = True
+                    break
+            union_w = len(word_set | prev_words)
+            if union_w > 0 and (len(word_set & prev_words) / union_w) >= 0.78:
+                is_duplicate = True
+                break
+
+        if not is_duplicate:
+            accepted_texts.append(norm_text)
+            accepted_word_sets.append(word_set)
+            accepted_shingles.append(shingles)
+
+    return len(accepted_texts)
 
 
 def tokenize(text: str, remove_stopwords: bool = True) -> list[str]:
@@ -117,7 +177,7 @@ DEFAULT_FIELD_CONFIG: dict[str, FieldConfig] = {
 
 @dataclass
 class StandDocument:
-    """Structured multi-field representation of a tenant stand (IS Capstone / IoT)."""
+    """Structured multi-field representation of a presentation group (Kelas A / B / C)."""
 
     product_id: int
     stand_code: str
@@ -128,6 +188,8 @@ class StandDocument:
     badge_icon: str
     comments: list[str]
     ratings: list[int]
+    session_number: int = 1
+    url_slug: str = ""
     pos_count: int = 0
     neg_count: int = 0
     pos_keywords_top: list[str] | None = None
@@ -301,10 +363,10 @@ def compute_bayesian_rating(
 def compute_local_ranking(
     docs: list[StandDocument],
     visitor_reviews: list[dict[str, Any]],
-    min_stands: int = 10,
+    min_stands: int = 8,
     idf_map: dict[str, float] | None = None,
 ) -> dict[str, Any]:
-    """Compute personalized BM25F local ranking for a student after visiting >= 10 tenants."""
+    """Compute personalized BM25F local ranking for a student after reviewing >= 8 groups."""
     visited_count = len(visitor_reviews)
     if visited_count < min_stands or not docs:
         return {
@@ -366,6 +428,8 @@ def compute_local_ranking(
                 "stand_code": d.stand_code,
                 "product_name": d.product_name,
                 "category": d.category,
+                "session_number": d.session_number,
+                "url_slug": d.url_slug,
                 "badge_icon": d.badge_icon,
                 "my_rating": my_rating,
                 "avg_rating": round((sum(d.ratings) / len(d.ratings)) if d.ratings else 0.0, 2),
@@ -411,27 +475,28 @@ def compute_global_ranking(
     docs: list[StandDocument],
     visitor_reviews_map: dict[int, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
-    """Compute Global Ranking (Combined, IS Capstone, IoT) incorporating personal BM25 feeds."""
+    """Compute Global Ranking (Combined, Kelas A, Kelas B, Kelas C) incorporating personal BM25 feeds."""
     if not docs:
         return {
             "algorithm": "Sentiment + TF-IDF + BM25F (Local -> Global Hybrid, 1-10 Scale)",
             "global_query_terms": [],
             "eligible_personal_voters": 0,
             "rankings": [],
-            "is_capstone_rankings": [],
-            "iot_rankings": [],
+            "kelas_a_rankings": [],
+            "kelas_b_rankings": [],
+            "kelas_c_rankings": [],
         }
 
     idf_map, global_query_terms, comment_info = compute_tfidf_corpus_stats(docs, top_k=12)
     bm25f_raw, field_contribs = compute_bm25f_scores(docs, global_query_terms, k1=1.2)
 
-    # Aggregate personal BM25 signals from visitors who completed >= 10 tenants
+    # Aggregate personal BM25 signals from visitors who completed >= 8 groups
     personal_accum: dict[int, list[float]] = {d.product_id: [] for d in docs}
     eligible_personal_voters = 0
     if visitor_reviews_map:
         for _, v_reviews in visitor_reviews_map.items():
-            if len(v_reviews) >= 10:
-                local_res = compute_local_ranking(docs, v_reviews, min_stands=10, idf_map=idf_map)
+            if len(v_reviews) >= 8:
+                local_res = compute_local_ranking(docs, v_reviews, min_stands=8, idf_map=idf_map)
                 if local_res["unlocked"]:
                     eligible_personal_voters += 1
                     for lr in local_res["rankings"]:
@@ -478,6 +543,8 @@ def compute_global_ranking(
                 "stand_code": d.stand_code,
                 "product_name": d.product_name,
                 "category": d.category,
+                "session_number": d.session_number,
+                "url_slug": d.url_slug,
                 "badge_icon": d.badge_icon,
                 "avg_rating": round(raw_avg_rating, 2),
                 "bayesian_rating": round(bayes_rating, 2),
@@ -501,8 +568,9 @@ def compute_global_ranking(
         )
 
     combined = _rank_subset(ranked_items, None)
-    is_capstone = _rank_subset(ranked_items, "IS Capstone")
-    iot = _rank_subset(ranked_items, "IoT")
+    kelas_a = _rank_subset(ranked_items, "Kelas A")
+    kelas_b = _rank_subset(ranked_items, "Kelas B")
+    kelas_c = _rank_subset(ranked_items, "Kelas C")
 
     return {
         "algorithm": "Sentiment + TF-IDF + BM25F (Local -> Global Hybrid, 1-10 Scale)",
@@ -511,6 +579,7 @@ def compute_global_ranking(
             {"term": term, "tfidf_weight": weight} for term, weight in global_query_terms
         ],
         "rankings": combined,
-        "is_capstone_rankings": is_capstone,
-        "iot_rankings": iot,
+        "kelas_a_rankings": kelas_a,
+        "kelas_b_rankings": kelas_b,
+        "kelas_c_rankings": kelas_c,
     }

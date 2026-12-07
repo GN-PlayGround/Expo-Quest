@@ -89,19 +89,31 @@ const _BADGE_EMBLEMS = {
     color: "#0891b2",
     svg: '<polygon points="24,5 39,14 43,24 39,34 24,43 9,34 5,24 9,14" fill="#ecfeff" stroke="#0891b2" stroke-width="2.4" stroke-linejoin="round"/><polygon points="24,11 35,21 24,37 13,21" fill="#06b6d4" stroke="#0e7490" stroke-width="1.8" stroke-linejoin="round"/><polygon points="24,11 29,21 24,37 19,21" fill="#a5f3fc"/>',
   },
+  share: {
+    color: "#db2777",
+    svg: '<circle cx="24" cy="24" r="20" fill="#fdf2f8" stroke="#db2777" stroke-width="2.5"/><circle cx="31" cy="15" r="4.5" fill="#ec4899" stroke="#9d174d" stroke-width="1.8"/><circle cx="15" cy="24" r="4.5" fill="#ec4899" stroke="#9d174d" stroke-width="1.8"/><circle cx="31" cy="33" r="4.5" fill="#ec4899" stroke="#9d174d" stroke-width="1.8"/><line x1="19" y1="21.8" x2="27" y2="17.2" stroke="#9d174d" stroke-width="2.2" stroke-linecap="round"/><line x1="19" y1="26.2" x2="27" y2="30.8" stroke="#9d174d" stroke-width="2.2" stroke-linecap="round"/>',
+  },
 };
 
 const _BADGE_ID_TO_KEY = {
+  first_reviewer: "compass",
+  streaming_ambassador: "share",
+  fast_pioneer: "zap",
+  critical_reviewer: "edit",
+  stay_till_end: "star",
+  single_session_marathon: "layers",
+  halfway_explorer: "route",
+  review_curator: "file",
+  three_session_warrior: "sliders",
+  conqueror_16: "award",
+  // Legacy aliases
   first_step: "compass",
   local_unlocker: "zap",
   halfway_hero: "route",
   exhibition_champion: "award",
   cross_category: "layers",
-  critical_reviewer: "edit",
   expo_journalist: "file",
   perfect_ten: "star",
-  five_star_fan: "star",
-  volcano_fan: "star",
   objective_curator: "sliders",
   hidden_gem_hunter: "sparkles",
 };
@@ -211,8 +223,24 @@ function drawBadgeCanvasEmblem(ctx, badgeOrKey, cx, cy, unlocked) {
     ctx.moveTo(cx - 3, cy + 2);
     ctx.lineTo(cx + 3, cy + 2);
     ctx.stroke();
+  } else if (key === "share") {
+    ctx.beginPath();
+    ctx.moveTo(cx - 5, cy);
+    ctx.lineTo(cx + 5, cy - 5);
+    ctx.moveTo(cx - 5, cy);
+    ctx.lineTo(cx + 5, cy + 5);
+    ctx.stroke();
+    [
+      [cx - 5, cy],
+      [cx + 5, cy - 5],
+      [cx + 5, cy + 5],
+    ].forEach(([px, py]) => {
+      ctx.beginPath();
+      ctx.arc(px, py, 2.7, 0, Math.PI * 2);
+      ctx.fill();
+    });
   } else {
-    // sliders / objective balance
+    // sliders / consistency
     ctx.beginPath();
     ctx.moveTo(cx, cy - 7);
     ctx.lineTo(cx, cy + 7);
@@ -264,6 +292,29 @@ function getDeviceId() {
     localStorage.setItem(key, dev);
   }
   return dev;
+}
+
+async function copyTextToClipboard(text, successMsg = "Berhasil disalin!") {
+  if (!text) return false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    if (successMsg) showToast(successMsg, "success");
+    return true;
+  } catch (_) {
+    showToast(`Salin manual: ${text}`, "info");
+    return false;
+  }
 }
 
 function showToast(message, type = "info") {
@@ -323,6 +374,8 @@ async function requireSession(expectedRole) {
   } catch (err) {
     if (allowed.includes("owner")) {
       window.location.href = "/owner/login";
+    } else if (allowed.includes("pj_kelas")) {
+      window.location.href = "/pj/login";
     } else if (allowed.includes("admin") || allowed.includes("dosen")) {
       window.location.href = "/admin/login";
     } else {
@@ -338,6 +391,8 @@ function redirectByRole(role) {
     window.location.href = "/visitor.html";
   } else if (role === "owner") {
     window.location.href = "/owner.html";
+  } else if (role === "pj_kelas") {
+    window.location.href = "/pj.html";
   } else if (role === "admin" || role === "dosen") {
     window.location.href = "/admin.html";
   }
@@ -432,7 +487,7 @@ function renderPaginationBar(containerId, meta, onPageChange) {
 
 function renderLeaderboardRowsHtml(rankings) {
   if (!rankings || !rankings.length) {
-    return `<tr><td colspan="6" class="muted">Belum ada data tenan pada kategori ini.</td></tr>`;
+    return `<tr><td colspan="6" class="muted">Belum ada data kelompok pada kelas ini.</td></tr>`;
   }
   return rankings
     .map((item) => {
@@ -441,12 +496,13 @@ function renderLeaderboardRowsHtml(rankings) {
       const bayes = Number(item.bayesian_rating || 0).toFixed(2);
       const posC = Number(item.pos_count || 0);
       const negC = Number(item.neg_count || 0);
+      const sessLabel = item.session_number ? ` • Sesi ${item.session_number}` : "";
       return `
         <tr>
           <td><span class="${rankClass}">${item.rank_pos}</span></td>
           <td>
             <strong>${escapeHtml(item.product_name)}</strong>
-            <div class="muted">${escapeHtml(item.stand_code)} • <span class="pill neutral" style="padding:1px 7px;font-size:0.72rem;">${escapeHtml(item.category)}</span></div>
+            <div class="muted">${escapeHtml(item.stand_code)} • <span class="pill neutral" style="padding:1px 7px;font-size:0.72rem;">${escapeHtml(item.category)}${escapeHtml(sessLabel)}</span></div>
           </td>
           <td>
             <span class="score-badge">${globalScore} / 100</span>
@@ -482,8 +538,9 @@ function renderLeaderboardWidget(containerId, snapshot, onAutoRefresh, options =
 
   const lists = {
     combined: snapshot.rankings || [],
-    is_capstone: snapshot.is_capstone_rankings || [],
-    iot: snapshot.iot_rankings || [],
+    kelas_a: snapshot.kelas_a_rankings || [],
+    kelas_b: snapshot.kelas_b_rankings || [],
+    kelas_c: snapshot.kelas_c_rankings || [],
   };
 
   const terms = snapshot.global_query_terms || [];
@@ -507,8 +564,8 @@ function renderLeaderboardWidget(containerId, snapshot, onAutoRefresh, options =
     : `<div class="pill warning">Update berikutnya: <span id="${containerId}-countdown">--:--</span></div>`;
 
   const subtitle = isLive
-    ? `Perhitungan real-time langsung (Kontribusi ranking personal dari ${snapshot.eligible_personal_voters || 0} mahasiswa ≥10 tenan).`
-    : `Snapshot <strong>1 jam sekali</strong> (Kontribusi personal: ${snapshot.eligible_personal_voters || 0} mahasiswa ≥10 tenan) • Terakhir: <strong>${escapeHtml(formatDateTime(snapshot.last_updated_at))}</strong>`;
+    ? `Perhitungan real-time langsung (Kontribusi ranking personal dari ${snapshot.eligible_personal_voters || 0} mahasiswa ≥8 kelompok).`
+    : `Snapshot <strong>1 jam sekali</strong> (Kontribusi personal: ${snapshot.eligible_personal_voters || 0} mahasiswa ≥8 kelompok) • Terakhir: <strong>${escapeHtml(formatDateTime(snapshot.last_updated_at))}</strong>`;
 
   root.innerHTML = `
     <div class="card-header">
@@ -520,23 +577,24 @@ function renderLeaderboardWidget(containerId, snapshot, onAutoRefresh, options =
     </div>
     <div class="tabs" style="margin-bottom: 12px;">
       <button type="button" class="tab-btn ${state.tab === "combined" ? "active" : ""}" data-tab="combined">Gabungan (${lists.combined.length})</button>
-      <button type="button" class="tab-btn ${state.tab === "is_capstone" ? "active" : ""}" data-tab="is_capstone">IS Capstone (${lists.is_capstone.length})</button>
-      <button type="button" class="tab-btn ${state.tab === "iot" ? "active" : ""}" data-tab="iot">IoT (${lists.iot.length})</button>
+      <button type="button" class="tab-btn ${state.tab === "kelas_a" ? "active" : ""}" data-tab="kelas_a">Kelas A (${lists.kelas_a.length})</button>
+      <button type="button" class="tab-btn ${state.tab === "kelas_b" ? "active" : ""}" data-tab="kelas_b">Kelas B (${lists.kelas_b.length})</button>
+      <button type="button" class="tab-btn ${state.tab === "kelas_c" ? "active" : ""}" data-tab="kelas_c">Kelas C (${lists.kelas_c.length})</button>
     </div>
     ${termsHtml}
     <div class="list-toolbar">
-      <input type="search" id="${containerId}-search" value="${escapeHtml(state.query)}" placeholder="Cari nama produk atau kode stand..." aria-label="Cari peringkat tenan" />
+      <input type="search" id="${containerId}-search" value="${escapeHtml(state.query)}" placeholder="Cari nama kelompok atau kode..." aria-label="Cari peringkat kelompok" />
     </div>
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
             <th>#</th>
-            <th>Tenan / Kategori</th>
+            <th>Kelompok / Kelas</th>
             <th>Skor Global</th>
             <th>Rating (1–10)</th>
             <th>Sentimen</th>
-            <th>Pengunjung</th>
+            <th>Penilai</th>
           </tr>
         </thead>
         <tbody id="${containerId}-tbody"></tbody>
@@ -618,21 +676,183 @@ function renderLeaderboardWidget(containerId, snapshot, onAutoRefresh, options =
   }
 }
 
+/* ---------------- Duolingo-Style Confetti & Badge Celebration ---------------- */
+
+let _confettiRaf = null;
+
+function launchConfettiBurst() {
+  let canvas = document.getElementById("confetti-canvas");
+  if (!canvas) {
+    canvas = document.createElement("canvas");
+    canvas.id = "confetti-canvas";
+    document.body.appendChild(canvas);
+  }
+  const ctx = canvas.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  if (_confettiRaf) cancelAnimationFrame(_confettiRaf);
+
+  const palette = ["#10b981", "#fbbf24", "#4f46e5", "#ec4899", "#06b6d4", "#f97316"];
+  const particles = Array.from({ length: 105 }, (_, i) => {
+    const fromLeft = i % 2 === 0;
+    const startX = fromLeft ? w * 0.25 : w * 0.75;
+    const angle = (fromLeft ? -Math.PI / 3 : (-2 * Math.PI) / 3) + (Math.random() - 0.5) * 0.85;
+    const speed = 7 + Math.random() * 11;
+    return {
+      x: startX + (Math.random() - 0.5) * 80,
+      y: h * 0.48 + (Math.random() - 0.5) * 40,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 3,
+      size: 6 + Math.random() * 6,
+      color: palette[i % palette.length],
+      rot: Math.random() * Math.PI * 2,
+      vRot: (Math.random() - 0.5) * 0.24,
+      gravity: 0.34 + Math.random() * 0.14,
+      alpha: 1,
+    };
+  });
+
+  const start = performance.now();
+  const step = (now) => {
+    const elapsed = now - start;
+    ctx.clearRect(0, 0, w, h);
+    let alive = 0;
+    for (const p of particles) {
+      p.vy += p.gravity;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.vRot;
+      if (elapsed > 1500) p.alpha = Math.max(0, p.alpha - 0.028);
+      if (p.alpha <= 0 || p.y > h + 40) continue;
+      alive++;
+      ctx.save();
+      ctx.globalAlpha = p.alpha;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size / 2, -p.size / 3, p.size, (p.size * 2) / 3);
+      ctx.restore();
+    }
+    if (alive > 0 && elapsed < 3200) {
+      _confettiRaf = requestAnimationFrame(step);
+    } else {
+      ctx.clearRect(0, 0, w, h);
+      canvas.remove();
+      _confettiRaf = null;
+    }
+  };
+  _confettiRaf = requestAnimationFrame(step);
+}
+
+function showBadgeCelebrationModal(newlyUnlocked, onShareClick) {
+  const list = Array.isArray(newlyUnlocked) ? newlyUnlocked : [];
+  if (!list.length) return;
+
+  let modal = document.getElementById("badge-celebration-modal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "badge-celebration-modal";
+    modal.className = "modal-backdrop";
+    modal.innerHTML = `
+      <div class="modal-card celebrate-card" style="max-width: 420px;">
+        <div id="cel-step-pill" class="pill success" style="margin-bottom: 8px;">Lencana Baru Terbuka!</div>
+        <div class="celebrate-emblem-stage">
+          <div class="celebrate-halo"></div>
+          <div class="celebrate-emblem" id="cel-emblem"></div>
+        </div>
+        <h2 id="cel-name" style="margin: 0 0 4px;">Nama Lencana</h2>
+        <div id="cel-cat" class="muted" style="font-weight: 600;">Kategori</div>
+        <div class="celebrate-points-pill" id="cel-points">+0 Poin</div>
+        <p id="cel-desc" style="margin: 0 0 16px; font-size: 0.94rem;"></p>
+        <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
+          <button type="button" class="btn btn-success btn-sm" id="cel-share-btn">${uiIcon("share", 14)} Bagikan Pencapaian</button>
+          <button type="button" class="btn btn-primary btn-sm" id="cel-next-btn">Lanjut</button>
+        </div>
+      </div>
+    `;
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) modal.classList.remove("open");
+    });
+    document.body.appendChild(modal);
+  }
+
+  let idx = 0;
+  let ptsTimer = null;
+
+  const renderItem = () => {
+    const b = list[idx];
+    document.getElementById("cel-step-pill").textContent =
+      list.length > 1 ? `Lencana Baru Terbuka (${idx + 1}/${list.length})` : "Lencana Baru Terbuka!";
+    const emblemWrap = document.getElementById("cel-emblem");
+    emblemWrap.style.animation = "none";
+    void emblemWrap.offsetWidth;
+    emblemWrap.style.animation = "";
+    emblemWrap.innerHTML = badgeIconSvg(b, 86);
+
+    document.getElementById("cel-name").textContent = b.name || "";
+    document.getElementById("cel-cat").textContent = b.category || "Pencapaian";
+    document.getElementById("cel-desc").textContent = b.desc || "";
+
+    const targetPts = Number(b.points || 0);
+    const ptsEl = document.getElementById("cel-points");
+    if (ptsTimer) clearInterval(ptsTimer);
+    let cur = 0;
+    const stepVal = Math.max(1, Math.ceil(targetPts / 16));
+    ptsEl.textContent = `+0 Poin`;
+    ptsTimer = setInterval(() => {
+      cur = Math.min(targetPts, cur + stepVal);
+      ptsEl.textContent = `+${cur} Poin`;
+      if (cur >= targetPts) {
+        clearInterval(ptsTimer);
+        ptsTimer = null;
+      }
+    }, 28);
+
+    const nextBtn = document.getElementById("cel-next-btn");
+    nextBtn.textContent = idx < list.length - 1 ? "Lanjut Lencana Berikutnya ›" : "Keren, Lanjutkan!";
+    nextBtn.onclick = () => {
+      if (idx < list.length - 1) {
+        idx += 1;
+        launchConfettiBurst();
+        renderItem();
+      } else {
+        modal.classList.remove("open");
+      }
+    };
+
+    document.getElementById("cel-share-btn").onclick = () => {
+      modal.classList.remove("open");
+      if (typeof onShareClick === "function") onShareClick();
+    };
+  };
+
+  launchConfettiBurst();
+  renderItem();
+  modal.classList.add("open");
+}
+
 /* ---------------- Achievement Share Card ---------------- */
 
 let _latestShareBlob = null;
 
-async function openShareCardModal(profile, badges, visitedCount, totalPoints) {
+async function openShareCardModal(profile, badges, visitedCount, totalPoints, options = {}) {
   let modal = document.getElementById("achievement-share-modal");
   if (!modal) {
     modal = document.createElement("div");
     modal.id = "achievement-share-modal";
     modal.className = "modal-backdrop";
     modal.innerHTML = `
-      <div class="modal-card" style="max-width: 460px;">
-        <h2 style="margin: 0 0 6px;">Kartu Pencapaian ExpoQuest</h2>
-        <p class="muted" style="margin: 0 0 12px;">Bagikan koleksi lencana &amp; progres pameranmu di Prodi SI UINSA!</p>
-        <img id="share-card-preview" class="share-preview-img" alt="Kartu Pencapaian" />
+      <div class="modal-card" style="max-width: 470px;">
+        <h2 style="margin: 0 0 4px;">Kartu Pencapaian ExpoQuest</h2>
+        <p class="muted" style="margin: 0 0 12px;">Bagikan koleksi lencana streaming presentasi Prodi SI UINSA!</p>
+        <div class="share-card-3d-wrap" id="share-card-3d-wrap">
+          <img id="share-card-preview" class="share-preview-img" alt="Kartu Pencapaian" />
+        </div>
         <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 14px;">
           <button type="button" class="btn btn-success btn-sm" id="btn-share-native">${uiIcon("share", 14)} Bagikan</button>
           <a class="btn btn-primary btn-sm" id="btn-download-share" download="expoquest-lencana.png" href="#">${uiIcon("download", 14)} Simpan Gambar</a>
@@ -646,13 +866,29 @@ async function openShareCardModal(profile, badges, visitedCount, totalPoints) {
     });
     document.body.appendChild(modal);
     document.getElementById("btn-close-share").addEventListener("click", () => modal.classList.remove("open"));
+
+    const wrap = document.getElementById("share-card-3d-wrap");
+    wrap.addEventListener("mousemove", (e) => {
+      const rect = wrap.getBoundingClientRect();
+      const dx = (e.clientX - rect.left) / rect.width - 0.5;
+      const dy = (e.clientY - rect.top) / rect.height - 0.5;
+      wrap.style.transform = `perspective(800px) rotateY(${(dx * 12).toFixed(2)}deg) rotateX(${(-dy * 10).toFixed(2)}deg) scale(1.02)`;
+    });
+    wrap.addEventListener("mouseleave", () => {
+      wrap.style.transform = "";
+    });
   }
+
+  const wrapEl = document.getElementById("share-card-3d-wrap");
+  wrapEl.classList.remove("reveal");
+  void wrapEl.offsetWidth;
+  wrapEl.classList.add("reveal");
 
   const unlocked = (badges || []).filter((b) => b.unlocked);
   const shareText =
-    `Pencapaianku di ExpoQuest — Pameran Prodi SI UIN Sunan Ampel Surabaya!\n` +
+    `Pencapaianku di ExpoQuest Streaming Presentasi — Prodi SI UINSA Surabaya!\n` +
     `Nama: ${profile.nama} (${profile.nim}) — ${profile.prodi}\n` +
-    `Tenan dikunjungi: ${visitedCount}\n` +
+    `Kelompok diulas: ${visitedCount}\n` +
     `Lencana terbuka: ${unlocked.length}/10 (${totalPoints} pts)`;
 
   const canvas = document.createElement("canvas");
@@ -681,8 +917,8 @@ async function openShareCardModal(profile, badges, visitedCount, totalPoints) {
   ctx.fill();
 
   ctx.fillStyle = "#047857";
-  ctx.font = "bold 20px Segoe UI, Arial, sans-serif";
-  ctx.fillText("EXPOQUEST • PRODI SI UINSA SURABAYA", 82, 102);
+  ctx.font = "bold 19px Segoe UI, Arial, sans-serif";
+  ctx.fillText("EXPOQUEST • STREAMING PRESENTASI SI UINSA", 82, 102);
 
   // Avatar circle
   const drawRest = () => {
@@ -696,7 +932,7 @@ async function openShareCardModal(profile, badges, visitedCount, totalPoints) {
 
     // 3 Stat boxes
     const stats = [
-      { label: "Tenan Dikunjungi", val: String(visitedCount), bg: "#eef2ff", fg: "#4338ca" },
+      { label: "Kelompok Diulas", val: String(visitedCount), bg: "#eef2ff", fg: "#4338ca" },
       { label: "Lencana Terbuka", val: `${unlocked.length}/10`, bg: "#ecfdf5", fg: "#047857" },
       { label: "Total Poin", val: `${totalPoints}`, bg: "#fffbeb", fg: "#b45309" },
     ];
@@ -736,8 +972,8 @@ async function openShareCardModal(profile, badges, visitedCount, totalPoints) {
       drawBadgeCanvasEmblem(ctx, b, bx + 34, by + 34, b.unlocked);
       ctx.textAlign = "left";
       ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 17px Segoe UI, Arial, sans-serif";
-      ctx.fillText(b.name.slice(0, 22), bx + 60, by + 32);
+      ctx.font = "bold 16px Segoe UI, Arial, sans-serif";
+      ctx.fillText(b.name.slice(0, 23), bx + 60, by + 32);
       ctx.fillStyle = b.unlocked ? "#047857" : "#64748b";
       ctx.font = "14px Segoe UI, Arial, sans-serif";
       ctx.fillText(b.unlocked ? `Terbuka • +${b.points} pts` : b.progress, bx + 60, by + 54);
@@ -781,13 +1017,20 @@ async function openShareCardModal(profile, badges, visitedCount, totalPoints) {
     drawRest();
   }
 
-  document.getElementById("btn-copy-share-text").onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(shareText);
-      showToast("Teks pencapaian disalin!", "success");
-    } catch (_) {
-      showToast("Gagal menyalin teks.", "error");
+  const recordShare = async () => {
+    launchConfettiBurst();
+    if (typeof options.onShareAction === "function") {
+      await options.onShareAction();
     }
+  };
+
+  document.getElementById("btn-copy-share-text").onclick = async () => {
+    const ok = await copyTextToClipboard(shareText, "Teks pencapaian disalin!");
+    if (ok) await recordShare();
+  };
+
+  document.getElementById("btn-download-share").onclick = () => {
+    recordShare().catch(() => {});
   };
 
   document.getElementById("btn-share-native").onclick = async () => {
@@ -801,17 +1044,17 @@ async function openShareCardModal(profile, badges, visitedCount, totalPoints) {
           }
         }
         await navigator.share(shareData);
+        await recordShare();
         return;
       } catch (_) {
         // Fallback to copy
       }
     }
-    try {
-      await navigator.clipboard.writeText(shareText);
-      showToast("Browser tidak mendukung share langsung — teks disalin! Anda juga bisa klik Simpan Gambar.", "success");
-    } catch (_) {
-      showToast("Silakan klik Simpan Gambar untuk membagikan kartu.", "info");
-    }
+    const ok = await copyTextToClipboard(
+      shareText,
+      "Browser tidak mendukung share langsung — teks disalin! Klik Simpan Gambar untuk mengunduh kartu."
+    );
+    if (ok) await recordShare();
   };
 
   modal.classList.add("open");

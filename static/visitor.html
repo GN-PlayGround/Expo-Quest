@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ExpoQuest</title>
-  <link rel="stylesheet" href="/css/style.css?v=9" />
+  <title>ExpoQuest — Presentasi Streaming</title>
+  <link rel="stylesheet" href="/css/style.css?v=12" />
 </head>
 <body>
   <header class="topbar">
@@ -14,7 +14,7 @@
         <div id="visitor-avatar-fallback" class="brand-logo">EQ</div>
         <div>
           <div>ExpoQuest</div>
-          <div class="muted" id="visitor-identity">Pameran Prodi SI UINSA Surabaya</div>
+          <div class="muted" id="visitor-identity">Presentasi Streaming Prodi SI UINSA Surabaya</div>
         </div>
       </div>
       <div class="user-pill">
@@ -30,72 +30,65 @@
 
   <main class="container">
     <div class="grid-2">
-      <!-- Scan QR & Form Penilaian 5 Bintang -->
+      <!-- Buka Tautan Unik Kelompok & Form Penilaian 1-10 Bintang -->
       <section class="card" id="scan-card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Scan QR Code Tenan</h2>
-            <p class="card-subtitle">Scan QR dinamis di layar HP/laptop tenan menggunakan kamera, atau masukkan kode QR tenan.</p>
+            <h2 class="card-title">Nilai Presentasi Kelompok</h2>
+            <p class="card-subtitle">Klik tautan unik kelompok dari chat streaming, tempel tautan/kode di bawah, atau pilih langsung dari daftar kelompok.</p>
           </div>
-        </div>
-
-        <div class="scanner-box">
-          <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
-            <button type="button" class="btn btn-primary" id="btn-start-scan">
-              <svg class="inline-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-              Buka Kamera Scan
-            </button>
-            <button type="button" class="btn btn-secondary" id="btn-photo-scan">Foto QR</button>
-            <button type="button" class="btn btn-secondary hidden" id="btn-stop-scan">Tutup Kamera</button>
-            <input type="file" id="input-qr-photo" accept="image/*" capture="environment" class="hidden" />
-          </div>
-          <video id="scanner-video" class="scanner-video hidden" playsinline muted></video>
-          <p id="scanner-status" class="muted" style="margin: 8px 0 0;">
-            Atau tempel kode QR yang ditampilkan di layar pemilik stand:
-          </p>
         </div>
 
         <form id="form-lookup" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;">
-          <input id="input-stand-code" type="text" placeholder="Contoh: STAND-01 atau kode QR dinamis" style="flex: 1 1 160px;" required />
-          <button type="submit" class="btn btn-primary" style="flex-shrink: 0;">Cari Tenan</button>
+          <input id="input-stand-code" type="text" placeholder="Tempel URL unik kelompok (contoh: /r/klp-a01-...) atau kode" style="flex: 1 1 200px;" required />
+          <button type="submit" class="btn btn-primary" style="flex-shrink: 0;">Buka Kelompok</button>
         </form>
+
+        <div id="stand-empty-hint" class="profile-kv">
+          <strong>Belum memilih kelompok?</strong> Buka tautan unik statis yang dibagikan PJ Kelas di ruang streaming, atau pilih kelompok dari daftar di bawah.
+        </div>
 
         <div id="stand-review-box" class="hidden" style="border-top: 1px solid var(--border); padding-top: 16px;">
           <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
             <div>
-              <span class="pill" id="stand-code-pill">STAND-01</span>
-              <span class="pill neutral" id="stand-cat-pill">IoT</span>
-              <h3 id="stand-product-name" style="margin: 6px 0 2px;">Nama Produk</h3>
-              <div class="muted" id="stand-meta">Oleh Tim • Zona</div>
+              <span class="pill" id="stand-code-pill">KLP-A01</span>
+              <span class="pill neutral" id="stand-cat-pill">Kelas A</span>
+              <span class="pill warning" id="stand-session-pill">Sesi 1</span>
+              <h3 id="stand-product-name" style="margin: 6px 0 2px;">Judul Presentasi</h3>
+              <div class="muted" id="stand-meta">PJ Kelas • Sesi</div>
             </div>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-switch-stand">Scan Stand Lain</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-switch-stand">Pilih Kelompok Lain</button>
           </div>
 
           <div class="profile-kv" id="stand-full-profile"></div>
 
           <div id="already-reviewed-banner" class="hidden" style="background: var(--success-soft); border: 1px solid #6ee7b7; border-radius: 10px; padding: 12px;">
-            <strong style="color: #047857;">Anda sudah menilai tenan ini</strong>
+            <strong style="color: #047857;">Anda sudah menilai kelompok ini</strong>
             <div id="already-reviewed-detail" class="muted" style="margin-top: 4px; color: #065f46;"></div>
             <div id="already-reviewed-sentiment" style="margin-top: 6px;"></div>
             <div style="margin-top: 12px;">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-scan-next">Scan Tenan Berikutnya</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-scan-next">Lihat Daftar Kelompok Lainnya</button>
             </div>
           </div>
 
           <form id="form-submit-review">
             <div class="form-group">
-              <label>Rating Produk (1 – 10 Bintang)</label>
+              <label>Rating Presentasi (1 – 10 Bintang)</label>
               <div class="star-rating-picker" id="star-rating-picker" role="radiogroup" aria-label="Rating bintang"></div>
               <div class="star-rating-caption" id="star-rating-caption">Pilih 1 sampai 10 bintang</div>
             </div>
 
             <div class="form-group">
-              <label for="review-comment">Masukan Produk (Kritik &amp; Saran)</label>
-              <textarea id="review-comment" required minlength="3" placeholder="Tulis hal yang bagus maupun kekurangan produk..."></textarea>
+              <label for="review-comment">Ulasan Presentasi (Kritik &amp; Saran)</label>
+              <textarea id="review-comment" required minlength="3" placeholder="Tuliskan kelebihan penyampaian/materi kelompok ini serta saran perbaikannya (min. 12 kata untuk lencana Pengulas Kritis)..."></textarea>
+              <div class="word-meter">
+                <span>Tip: Tulis ulasan spesifik &amp; orisinal (tidak copy-paste) untuk lencana Kualitas.</span>
+                <span class="word-meter-badge" id="comment-word-badge">0 / 12 kata</span>
+              </div>
             </div>
 
             <button type="submit" class="btn btn-success" id="btn-submit-review" style="width: 100%;">
-              Kirim Penilaian &amp; Masukan
+              Kirim Penilaian &amp; Ulasan
             </button>
           </form>
         </div>
@@ -106,7 +99,7 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">Koleksi 10 Lencana Tantangan</h2>
-            <p class="card-subtitle">Kumpulkan lencana dan bagikan kartu pencapaianmu!</p>
+            <p class="card-subtitle">Kumpulkan lencana &amp; bagikan kartu pencapaianmu (terbuka min. 3 ulasan untuk Duta Streaming)!</p>
           </div>
           <button type="button" class="btn btn-secondary btn-sm" onclick="triggerShareModal()">
             <svg class="inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
@@ -118,18 +111,43 @@
       </section>
     </div>
 
-    <!-- Rekomendasi Rute Tenan & Lencana -->
+    <!-- Daftar 16 Kelompok & Sesi -->
+    <section class="card" id="groups-browser-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Daftar Kelompok Presentasi</h2>
+          <p class="card-subtitle">Tersedia sepanjang acara — kelompok yang sudah selesai presentasi tetap dapat dinilai via URL statisnya.</p>
+        </div>
+        <span class="pill" id="visited-summary-pill">0 / 16 Kelompok</span>
+      </div>
+      <div class="list-toolbar" style="margin-bottom: 10px;">
+        <div class="tabs" style="margin-bottom: 0;">
+          <button type="button" class="tab-btn active" data-sess-filter="all">Semua Sesi</button>
+          <button type="button" class="tab-btn" data-sess-filter="1">Sesi 1</button>
+          <button type="button" class="tab-btn" data-sess-filter="2">Sesi 2</button>
+          <button type="button" class="tab-btn" data-sess-filter="3">Sesi 3</button>
+        </div>
+        <select id="group-class-filter" style="width: auto; min-width: 140px;" aria-label="Filter kelas">
+          <option value="all">Semua Kelas</option>
+          <option value="Kelas A">Kelas A</option>
+          <option value="Kelas B">Kelas B</option>
+          <option value="Kelas C">Kelas C</option>
+        </select>
+      </div>
+      <div class="group-grid" id="groups-browser-grid"></div>
+    </section>
+
+    <!-- Rekomendasi Kelompok & Target Lencana -->
     <section class="card" id="recommendation-card">
       <div class="card-header">
         <div>
-          <h2 class="card-title">Rekomendasi Rute Tenan &amp; Target Lencana</h2>
-          <p class="card-subtitle" id="rec-time-context">Memuat rekomendasi berdasarkan waktu pameran...</p>
+          <h2 class="card-title">Rekomendasi Kelompok &amp; Target Lencana</h2>
+          <p class="card-subtitle" id="rec-time-context">Memuat rekomendasi berdasarkan jadwal sesi...</p>
         </div>
-        <span class="pill" id="visited-summary-pill">0 / 40 Tenan</span>
       </div>
       <div class="grid-2">
         <div>
-          <h4 style="margin: 0 0 8px; font-size: 0.92rem; color: var(--muted);">Rute Tenan Berikutnya</h4>
+          <h4 style="margin: 0 0 8px; font-size: 0.92rem; color: var(--muted);">Rekomendasi Kelompok Berikutnya</h4>
           <div id="rec-routes-list"></div>
         </div>
         <div>
@@ -139,7 +157,7 @@
       </div>
     </section>
 
-    <!-- Ranking Lokal / Personalisasi (Minimal 10 Tenan) -->
+    <!-- Ranking Lokal / Personalisasi (Minimal 8 Kelompok) -->
     <section class="card" id="local-ranking-card"></section>
 
     <!-- Riwayat Penilaian -->
@@ -147,25 +165,26 @@
       <div class="card-header">
         <div>
           <h2 class="card-title">Riwayat Penilaian &amp; Analisis Sentimen Saya</h2>
-          <p class="card-subtitle">Identitas Anda tetap anonim di dashboard pemilik tenan.</p>
+          <p class="card-subtitle">Identitas Anda tetap anonim di dashboard Kelompok &amp; PJ Kelas.</p>
         </div>
       </div>
       <div class="list-toolbar">
-        <input type="search" id="my-reviews-search" placeholder="Cari riwayat stand atau komentar saya..." aria-label="Cari riwayat penilaian" />
+        <input type="search" id="my-reviews-search" placeholder="Cari riwayat kelompok atau ulasan saya..." aria-label="Cari riwayat penilaian" />
       </div>
       <div id="my-reviews-list"></div>
       <div id="my-reviews-pagination"></div>
     </section>
   </main>
 
-  <script src="/js/common.js?v=10"></script>
-  <script src="/js/qr-scanner.js?v=6"></script>
+  <script src="/js/common.js?v=12"></script>
   <script>
     let currentStandCode = null;
     let currentScanPass = null;
     let currentRawToken = null;
     let selectedRating = 0;
     let cachedDashboard = null;
+    let groupSessionFilter = "all";
+    let groupClassFilter = "all";
 
     // Build interactive 1-10 star rating buttons
     const starPicker = document.getElementById("star-rating-picker");
@@ -196,88 +215,49 @@
           : val <= 6
             ? "Cukup baik, ada catatan"
             : val <= 8
-              ? "Karya bagus & menjanjikan"
+              ? "Presentasi bagus & jelas"
               : val === 9
                 ? "Sangat memuaskan"
                 : "Sempurna (10/10)";
       captionEl.textContent = `${val} / 10 Bintang — ${mood}`;
     }
 
-    const scanner = new NativeQrScanner({
-      videoEl: document.getElementById("scanner-video"),
-      statusEl: document.getElementById("scanner-status"),
-      onDetected: (rawCode) => {
-        document.getElementById("btn-stop-scan").classList.add("hidden");
-        document.getElementById("btn-start-scan").classList.remove("hidden");
-        document.getElementById("input-stand-code").value = rawCode;
-        lookupStand(rawCode);
-      },
-    });
-
-    async function startScannerCamera() {
-      document.getElementById("btn-start-scan").classList.add("hidden");
-      document.getElementById("btn-stop-scan").classList.remove("hidden");
-      await scanner.start();
-      if (!scanner.running) {
-        document.getElementById("btn-stop-scan").classList.add("hidden");
-        document.getElementById("btn-start-scan").classList.remove("hidden");
-      }
+    function countCommentWords(text) {
+      const matches = String(text || "").trim().match(/[a-zA-Z0-9\u00C0-\u024F]+(?:-[a-zA-Z0-9\u00C0-\u024F]+)*/g);
+      return matches ? matches.length : 0;
     }
 
-    function startNextStandScan() {
-      scanner.stop();
-      document.getElementById("btn-stop-scan").classList.add("hidden");
-      document.getElementById("btn-start-scan").classList.remove("hidden");
+    function updateWordMeter() {
+      const text = document.getElementById("review-comment").value;
+      const count = countCommentWords(text);
+      const badge = document.getElementById("comment-word-badge");
+      if (!badge) return;
+      badge.classList.toggle("ready", count >= 12);
+      badge.textContent = count >= 12 ? `${count} kata • Pengulas Kritis Siap` : `${count} / 12 kata`;
+    }
+
+    document.getElementById("review-comment").addEventListener("input", updateWordMeter);
+
+    function resetToGroupList() {
       currentStandCode = null;
       currentScanPass = null;
       currentRawToken = null;
       document.getElementById("stand-review-box").classList.add("hidden");
+      document.getElementById("stand-empty-hint").classList.remove("hidden");
       document.getElementById("input-stand-code").value = "";
       document.getElementById("review-comment").value = "";
+      updateWordMeter();
       setRatingStars(0);
-      const scanCard = document.getElementById("scan-card");
-      if (scanCard) {
-        scanCard.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        startScannerCamera();
-      } else {
-        document.getElementById("input-stand-code").focus();
-      }
+      const browser = document.getElementById("groups-browser-card");
+      if (browser) browser.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
-    if (!NativeQrScanner.isSupported()) {
-      document.getElementById("scanner-status").textContent =
-        "Klik Buka Kamera Scan atau Foto QR di atas untuk scan QR Code di layar tenan (tanpa pindah halaman), atau tempel kode QR di bawah:";
-    }
+    document.getElementById("btn-switch-stand").addEventListener("click", resetToGroupList);
+    document.getElementById("btn-scan-next").addEventListener("click", resetToGroupList);
 
-    document.getElementById("btn-start-scan").addEventListener("click", startScannerCamera);
-    document.getElementById("btn-switch-stand").addEventListener("click", startNextStandScan);
-    document.getElementById("btn-scan-next").addEventListener("click", startNextStandScan);
-
-    document.getElementById("btn-photo-scan").addEventListener("click", () => {
-      document.getElementById("input-qr-photo").click();
-    });
-
-    document.getElementById("input-qr-photo").addEventListener("change", async (e) => {
-      const file = e.target.files && e.target.files[0];
-      e.target.value = "";
-      if (!file) return;
-      document.getElementById("btn-stop-scan").classList.add("hidden");
-      document.getElementById("btn-start-scan").classList.remove("hidden");
-      await scanner.scanFile(file);
-    });
-
-    document.getElementById("btn-stop-scan").addEventListener("click", () => {
-      scanner.stop();
-      document.getElementById("btn-stop-scan").classList.add("hidden");
-      document.getElementById("btn-start-scan").classList.remove("hidden");
-      document.getElementById("scanner-status").textContent = "Kamera ditutup.";
-    });
-
-    function selectStandFromRoute(code) {
-      document.getElementById("input-stand-code").value = code;
-      lookupStand(code);
+    function selectStandFromRoute(codeOrSlug) {
+      document.getElementById("input-stand-code").value = codeOrSlug;
+      lookupStand(codeOrSlug);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
@@ -300,18 +280,19 @@
         currentScanPass = data.scan_pass || null;
         currentRawToken = code;
 
+        document.getElementById("stand-empty-hint").classList.add("hidden");
         document.getElementById("stand-review-box").classList.remove("hidden");
         document.getElementById("stand-code-pill").textContent = stand.stand_code;
         document.getElementById("stand-cat-pill").textContent = stand.category;
+        document.getElementById("stand-session-pill").textContent = `Sesi ${stand.session_number || 1}`;
         document.getElementById("stand-product-name").textContent = stand.product_name;
-        document.getElementById("stand-meta").textContent = `Oleh ${stand.owner_name} • ${stand.zone}`;
+        document.getElementById("stand-meta").textContent = `Akun: ${stand.owner_name} • ${stand.category} • Sesi ${stand.session_number || 1}`;
 
         document.getElementById("stand-full-profile").innerHTML = `
           <div><strong>Deskripsi:</strong> ${escapeHtml(stand.description)}</div>
-          ${stand.members ? `<div style="margin-top:4px;"><strong>Anggota Tim:</strong> ${escapeHtml(stand.members)}</div>` : ""}
-          ${stand.features ? `<div style="margin-top:4px;"><strong>Fitur Aplikasi:</strong> ${escapeHtml(stand.features)}</div>` : ""}
-          ${stand.user_limit ? `<div style="margin-top:4px;"><strong>Limit Pengguna:</strong> ${escapeHtml(stand.user_limit)}</div>` : ""}
-          ${stand.target_users ? `<div style="margin-top:4px;"><strong>Pengguna Sasaran:</strong> ${escapeHtml(stand.target_users)}</div>` : ""}
+          ${stand.members ? `<div style="margin-top:4px;"><strong>Anggota Kelompok:</strong> ${escapeHtml(stand.members)}</div>` : ""}
+          ${stand.features ? `<div style="margin-top:4px;"><strong>Poin / Fitur:</strong> ${escapeHtml(stand.features)}</div>` : ""}
+          ${stand.target_users ? `<div style="margin-top:4px;"><strong>Sasaran:</strong> ${escapeHtml(stand.target_users)}</div>` : ""}
         `;
 
         const alreadyBox = document.getElementById("already-reviewed-banner");
@@ -328,6 +309,7 @@
           reviewForm.classList.remove("hidden");
           setRatingStars(0);
           document.getElementById("review-comment").value = "";
+          updateWordMeter();
         }
       } catch (err) {
         showToast(err.message, "error");
@@ -363,11 +345,6 @@
           }),
         });
         showToast(res.message, "success");
-        if (Array.isArray(res.newly_unlocked)) {
-          res.newly_unlocked.forEach((b) => {
-            showToast(`Lencana Terbuka: ${b.name} (+${b.points} pts)!`, "success");
-          });
-        }
         const sent = res.sentiment || {};
         showAlreadyReviewedState(
           selectedRating,
@@ -377,6 +354,9 @@
         );
         document.getElementById("input-stand-code").value = "";
         await loadDashboard();
+        if (Array.isArray(res.newly_unlocked) && res.newly_unlocked.length > 0) {
+          showBadgeCelebrationModal(res.newly_unlocked, triggerShareModal);
+        }
       } catch (err) {
         showToast(err.message, "error");
       } finally {
@@ -388,18 +368,65 @@
     let localRankState = { page: 1, pageSize: 10, query: "" };
     let myReviewsState = { page: 1, pageSize: 5, query: "" };
 
+    function renderGroupsBrowser() {
+      const root = document.getElementById("groups-browser-grid");
+      if (!root || !cachedDashboard) return;
+      const groups = cachedDashboard.groups || [];
+      const filtered = groups.filter((g) => {
+        const sessOk = groupSessionFilter === "all" || String(g.session_number) === groupSessionFilter;
+        const clsOk = groupClassFilter === "all" || g.category === groupClassFilter;
+        return sessOk && clsOk;
+      });
+      root.innerHTML = filtered.length
+        ? filtered
+            .map((g) => `
+              <div class="group-card-item ${g.already_reviewed ? "reviewed" : ""}">
+                <div>
+                  <div style="display:flex; justify-content:space-between; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
+                    <span class="pill neutral" style="font-size:0.72rem; padding:2px 8px;">${escapeHtml(g.category)} • Sesi ${g.session_number}</span>
+                    <span class="pill ${g.already_reviewed ? "success" : "warning"}" style="font-size:0.72rem; padding:2px 8px;">
+                      ${g.already_reviewed ? "Sudah Diulas" : `${g.review_count} penilai`}
+                    </span>
+                  </div>
+                  <strong style="display:block; font-size:0.95rem;">${escapeHtml(g.product_name)}</strong>
+                  <div class="muted">${escapeHtml(g.stand_code)}${g.members ? ` • ${escapeHtml(g.members).slice(0, 48)}` : ""}</div>
+                </div>
+                <button type="button" class="btn ${g.already_reviewed ? "btn-secondary" : "btn-primary"} btn-sm" onclick="selectStandFromRoute('${escapeHtml(g.url_slug || g.stand_code)}')">
+                  ${g.already_reviewed ? "Lihat Ulasan Saya" : "Nilai Presentasi"}
+                </button>
+              </div>
+            `)
+            .join("")
+        : `<p class="muted">Belum ada kelompok pada filter kelas/sesi ini.</p>`;
+    }
+
+    document.querySelectorAll("[data-sess-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        groupSessionFilter = btn.dataset.sessFilter;
+        document.querySelectorAll("[data-sess-filter]").forEach((b) =>
+          b.classList.toggle("active", b.dataset.sessFilter === groupSessionFilter)
+        );
+        renderGroupsBrowser();
+      });
+    });
+
+    document.getElementById("group-class-filter").addEventListener("change", (e) => {
+      groupClassFilter = e.target.value;
+      renderGroupsBrowser();
+    });
+
     function renderLocalRankingCard(local) {
       const card = document.getElementById("local-ranking-card");
       if (!local || !local.unlocked) {
         const cur = local ? local.visited_count : 0;
-        const req = local ? local.required : 10;
+        const req = local ? local.required : 8;
         card.innerHTML = `
           <div class="card-header">
             <div>
               <h2 class="card-title">Ranking Lokal / Personalisasi Anda</h2>
-              <p class="card-subtitle">Kunjungi minimal <strong>${req} tenan</strong> untuk mengaktifkan ranking personal berdasarkan minat &amp; ulasan Anda, yang turut berkontribusi ke Ranking Global!</p>
+              <p class="card-subtitle">Nilai minimal <strong>${req} kelompok</strong> untuk mengaktifkan ranking personal berdasarkan minat &amp; ulasan Anda, yang turut berkontribusi ke Ranking Global!</p>
             </div>
-            <span class="pill warning">Progres: ${cur} / ${req} Tenan</span>
+            <span class="pill warning">Progres: ${cur} / ${req} Kelompok</span>
           </div>
         `;
         return;
@@ -415,20 +442,20 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">Ranking Lokal / Personalisasi Anda</h2>
-            <p class="card-subtitle">Dihitung khusus dari ${local.visited_count} tenan yang Anda nilai dan diteruskan ke perhitungan Ranking Global.</p>
+            <p class="card-subtitle">Dihitung khusus dari ${local.visited_count} kelompok yang Anda nilai dan diteruskan ke perhitungan Ranking Global.</p>
           </div>
-          <span class="pill success">Aktif (≥10 Tenan)</span>
+          <span class="pill success">Aktif (≥8 Kelompok)</span>
         </div>
         ${termsHtml}
         <div class="list-toolbar">
-          <input type="search" id="local-ranking-search" value="${escapeHtml(localRankState.query)}" placeholder="Cari stand di ranking personal..." aria-label="Cari ranking personal" />
+          <input type="search" id="local-ranking-search" value="${escapeHtml(localRankState.query)}" placeholder="Cari kelompok di ranking personal..." aria-label="Cari ranking personal" />
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>#</th>
-                <th>Tenan</th>
+                <th>Kelompok</th>
                 <th>Skor Personal</th>
                 <th>Nilai Anda</th>
                 <th>Rata-rata Global</th>
@@ -463,7 +490,7 @@
                     <td><span class="${rankClass}">${item.rank_pos}</span></td>
                     <td>
                       <strong>${escapeHtml(item.product_name)}</strong>
-                      <div class="muted">${escapeHtml(item.stand_code)} • ${escapeHtml(item.category)}</div>
+                      <div class="muted">${escapeHtml(item.stand_code)} • ${escapeHtml(item.category)} • Sesi ${item.session_number || 1}</div>
                     </td>
                     <td><span class="score-badge">${Number(item.local_score).toFixed(1)} / 100</span></td>
                     <td>${item.my_rating !== null ? `<strong>${item.my_rating} / 10</strong>` : `<span class="muted">Belum dinilai</span>`}</td>
@@ -472,7 +499,7 @@
                 `;
               })
               .join("")
-          : `<tr><td colspan="5" class="muted">Tidak ada tenan yang cocok dengan pencarian.</td></tr>`;
+          : `<tr><td colspan="5" class="muted">Tidak ada kelompok yang cocok dengan pencarian.</td></tr>`;
 
         renderPaginationBar("local-ranking-pagination", paged, (nextPage) => {
           localRankState.page = nextPage;
@@ -488,13 +515,30 @@
       });
     }
 
+    async function notifyShareBadgeProgress() {
+      try {
+        const res = await apiFetch("/api/visitor/share", { method: "POST", body: "{}" });
+        if (!res.eligible && res.message) {
+          showToast(res.message, "info");
+          return;
+        }
+        await loadDashboard();
+        if (Array.isArray(res.newly_unlocked) && res.newly_unlocked.length > 0) {
+          const shareModal = document.getElementById("achievement-share-modal");
+          if (shareModal) shareModal.classList.remove("open");
+          showBadgeCelebrationModal(res.newly_unlocked, triggerShareModal);
+        }
+      } catch (_) {}
+    }
+
     function triggerShareModal() {
       if (!cachedDashboard) return;
       openShareCardModal(
         cachedDashboard.profile,
         cachedDashboard.badges,
         cachedDashboard.visited_count,
-        cachedDashboard.total_points
+        cachedDashboard.total_points,
+        { onShareAction: notifyShareBadgeProgress }
       );
     }
 
@@ -519,9 +563,10 @@
       document.getElementById("badge-counter").textContent =
         `${unlockedCount} / ${badges.length} Lencana • ${data.total_points || 0} Poin`;
       document.getElementById("visited-summary-pill").textContent =
-        `${data.visited_count} / ${data.total_stands} Tenan`;
+        `${data.visited_count} / ${data.total_stands || 16} Kelompok`;
 
-      // Recommendations
+      renderGroupsBrowser();
+
       const rec = data.recommendations || {};
       document.getElementById("rec-time-context").textContent = rec.time_context || "";
       document.getElementById("rec-routes-list").innerHTML = (rec.recommended_route || []).length
@@ -531,17 +576,17 @@
               <div class="route-step">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                   <strong>${escapeHtml(s.product_name)} (${escapeHtml(s.stand_code)})</strong>
-                  <span class="pill neutral" style="font-size:0.72rem;">${escapeHtml(s.category)}</span>
+                  <span class="pill neutral" style="font-size:0.72rem;">${escapeHtml(s.category)} • Sesi ${s.session_number || 1}</span>
                 </div>
                 <div class="muted" style="margin:4px 0 8px;">${escapeHtml(s.reason)}</div>
-                <button type="button" class="btn btn-secondary btn-sm" onclick="selectStandFromRoute('${escapeHtml(s.stand_code)}')">
-                  Buka Stand Ini
+                <button type="button" class="btn btn-secondary btn-sm" onclick="selectStandFromRoute('${escapeHtml(s.url_slug || s.stand_code)}')">
+                  Nilai Kelompok Ini
                 </button>
               </div>
             `
             )
             .join("")
-        : `<p class="muted">Semua tenan telah Anda kunjungi!</p>`;
+        : `<p class="muted">Semua kelompok telah Anda nilai!</p>`;
 
       document.getElementById("rec-badges-list").innerHTML = (rec.recommended_badges || []).length
         ? rec.recommended_badges
@@ -557,12 +602,10 @@
             `
             )
             .join("")
-        : `<p class="muted">Semua 10 lencana sudah berhasil Anda kumpulkan.</p>`;
+        : `<p class="muted">Selamat! Semua 10 lencana sudah berhasil Anda kumpulkan.</p>`;
 
       renderBadgeGrid("badges-grid", badges, true);
-
       renderLocalRankingCard(data.local_ranking);
-
       renderMyReviewsList();
     }
 
@@ -587,7 +630,7 @@
               (r) => `
             <div class="review-item">
               <div class="review-meta">
-                <strong>${escapeHtml(r.product_name)} (${escapeHtml(r.stand_code)} • ${escapeHtml(r.category)})</strong>
+                <strong>${escapeHtml(r.product_name)} (${escapeHtml(r.stand_code)} • ${escapeHtml(r.category)} • Sesi ${r.session_number || 1})</strong>
                 <div>${renderStarsText(r.rating)}</div>
               </div>
               <div>${escapeHtml(r.comment)}</div>
@@ -597,7 +640,7 @@
           `
             )
             .join("")
-        : `<p class="muted">${q ? "Tidak ada riwayat penilaian yang cocok dengan pencarian." : "Belum ada penilaian. Scan QR tenan untuk mulai menilai!"}</p>`;
+        : `<p class="muted">${q ? "Tidak ada riwayat penilaian yang cocok dengan pencarian." : "Belum ada penilaian. Pilih kelompok atau buka URL unik untuk mulai menilai!"}</p>`;
 
       renderPaginationBar("my-reviews-pagination", paged, (nextPage) => {
         myReviewsState.page = nextPage;

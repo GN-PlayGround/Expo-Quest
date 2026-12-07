@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard PJ Kelas — ExpoQuest</title>
+  <link rel="stylesheet" href="/css/style.css?v=12" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">EQ</div>
+        <div>
+          <div>Dashboard PJ Kelas</div>
+          <div class="muted" id="pj-identity">Memuat data PJ Kelas...</div>
+        </div>
+      </div>
+      <div class="user-pill">
+        <span class="pill neutral" id="pj-class-badge">Kelas -</span>
+        <span class="pill" id="pj-groups-badge">0 Kelompok</span>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="logoutUser('/pj/login')">Keluar</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="grid-2">
+      <!-- Tambah / Edit Akun & Data Kelompok di Kelas -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" id="pj-form-title">Buat Akun &amp; Kelompok Baru</h2>
+            <p class="card-subtitle">Setiap kelompok mendapat <strong>1 akun login kelompok</strong> (<code>/owner/login</code>) &amp; <strong>1 URL unik statis</strong>.</p>
+          </div>
+        </div>
+
+        <form id="form-pj-group">
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="pj-grp-username">Username Akun Kelompok</label>
+              <input id="pj-grp-username" type="text" required placeholder="Contoh: klp_a01" />
+            </div>
+            <div class="form-group">
+              <label for="pj-grp-password" id="pj-grp-pw-label">Password Akun Kelompok</label>
+              <input id="pj-grp-password" type="password" required minlength="4" placeholder="Minimal 4 karakter" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="pj-grp-owner-nama">Nama Perwakilan / Akun Kelompok</label>
+              <input id="pj-grp-owner-nama" type="text" placeholder="Contoh: Kelompok 1 Kelas A" />
+            </div>
+            <div class="form-group">
+              <label for="pj-grp-class">Kelas (Terkunci)</label>
+              <input id="pj-grp-class" type="text" disabled value="Kelas A" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="pj-grp-session">Jadwal Sesi Streaming</label>
+              <select id="pj-grp-session">
+                <option value="1">Sesi 1</option>
+                <option value="2">Sesi 2</option>
+                <option value="3">Sesi 3</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="pj-grp-order">Urutan Tampil</label>
+              <input id="pj-grp-order" type="text" value="1" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="pj-grp-code">Kode Kelompok (Opsional)</label>
+              <input id="pj-grp-code" type="text" placeholder="Kosongkan untuk otomatis (mis: KLP-A01)" />
+            </div>
+            <div class="form-group">
+              <label for="pj-grp-name">Nama Kelompok / Judul Presentasi</label>
+              <input id="pj-grp-name" type="text" required placeholder="Contoh: Kelompok 1 — Sistem Monitoring Belajar" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="pj-grp-members">Anggota Kelompok</label>
+            <input id="pj-grp-members" type="text" placeholder="Contoh: Andi, Budi, Citra, ..." />
+          </div>
+
+          <div class="form-group">
+            <label for="pj-grp-desc">Deskripsi Singkat Materi</label>
+            <textarea id="pj-grp-desc" placeholder="Ringkasan topik atau karya yang dipresentasikan..."></textarea>
+          </div>
+
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="submit" class="btn btn-primary" id="btn-pj-save-group" style="flex: 1;">
+              Buat Akun Kelompok &amp; URL Unik
+            </button>
+            <button type="button" class="btn btn-secondary hidden" id="btn-pj-cancel-edit" onclick="cancelEditGroup()">
+              Batal Edit
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Statistik Rating 1-10 Bintang -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Statistik Penilaian Kelas (1–10 Bintang)</h2>
+            <p class="card-subtitle" id="pj-stats-subtitle">Ringkasan seluruh kelompok dalam kelas Anda.</p>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom: 18px;">
+          <div class="kpi" style="box-shadow: none; background: var(--surface-alt);">
+            <div class="kpi-label">Rata-rata Rating</div>
+            <div class="kpi-value" id="pj-stat-avg">0.00 / 10</div>
+          </div>
+          <div class="kpi" style="box-shadow: none; background: var(--surface-alt);">
+            <div class="kpi-label">Total Penilai Masuk</div>
+            <div class="kpi-value" id="pj-stat-count">0</div>
+            <div class="muted">Masukan diterima</div>
+          </div>
+        </div>
+
+        <div id="pj-rating-distribution"></div>
+      </section>
+    </div>
+
+    <!-- Daftar Kelompok & Akun di Kelas -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Daftar Kelompok &amp; Akun Kelas Ini</h2>
+          <p class="card-subtitle">Kelompok dapat login di <code>/owner/login</code> dengan username &amp; password yang Anda buat untuk edit profil &amp; melihat ulasan kelompoknya sendiri.</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="copyAllGroupUrls()">Salin Semua URL</button>
+      </div>
+      <div id="pj-groups-list"></div>
+    </section>
+
+    <!-- Ulasan Anonim + Sentimen -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Masukan Penilai Kelas (Anonim)</h2>
+          <p class="card-subtitle">Identitas mahasiswa penilai disembunyikan; keyword positif &amp; negatif otomatis ditandai.</p>
+        </div>
+        <span class="pill neutral">Mode Anonim Aktif</span>
+      </div>
+      <div class="list-toolbar">
+        <select id="pj-group-filter" style="flex: 0 1 260px;" aria-label="Filter kelompok">
+          <option value="">Semua Kelompok di Kelas Ini</option>
+        </select>
+        <input type="search" id="pj-reviews-search" placeholder="Cari isi komentar atau nama kelompok..." aria-label="Cari masukan penilai" />
+      </div>
+      <div id="pj-anonymous-reviews-list"></div>
+      <div id="pj-reviews-pagination"></div>
+    </section>
+  </main>
+
+  <script src="/js/common.js?v=12"></script>
+  <script>
+    let cachedPjData = null;
+    let editingGroupId = null;
+    let pjReviewState = { page: 1, pageSize: 10, query: "", groupId: "" };
+    let pjSearchTimer = null;
+
+    function buildAbsoluteGroupUrl(g) {
+      const path = g.review_url_path || `/r/${g.url_slug || g.stand_code}`;
+      return `${window.location.origin}${path}`;
+    }
+
+    function copyGroupUrl(url, label) {
+      copyTextToClipboard(url, `URL ${label} disalin! Siap dibagikan ke chat streaming.`);
+    }
+
+    function copyAllGroupUrls() {
+      const groups = (cachedPjData && cachedPjData.groups) || [];
+      if (!groups.length) {
+        showToast("Belum ada kelompok untuk disalin.", "info");
+        return;
+      }
+      const lines = groups.map(
+        (g) => `${g.stand_code} — ${g.product_name} (${g.category}, Sesi ${g.session_number}): ${buildAbsoluteGroupUrl(g)}`
+      );
+      copyTextToClipboard(lines.join("\n"), `${groups.length} URL kelompok berhasil disalin!`);
+    }
+
+    function startEditGroup(groupId) {
+      const groups = (cachedPjData && cachedPjData.groups) || [];
+      const g = groups.find((item) => item.id === groupId);
+      if (!g) return;
+      editingGroupId = g.id;
+      document.getElementById("pj-form-title").textContent = `Edit Kelompok & Akun (${g.stand_code})`;
+      document.getElementById("pj-grp-username").value = g.owner_username || "";
+      document.getElementById("pj-grp-password").value = "";
+      document.getElementById("pj-grp-password").required = false;
+      document.getElementById("pj-grp-pw-label").textContent = "Password Baru (Kosongkan jika tetap)";
+      document.getElementById("pj-grp-password").placeholder = "Kosongkan jika tidak diubah";
+      document.getElementById("pj-grp-owner-nama").value = g.owner_name || "";
+      document.getElementById("pj-grp-session").value = String(g.session_number || 1);
+      document.getElementById("pj-grp-code").value = g.stand_code || "";
+      document.getElementById("pj-grp-code").disabled = true;
+      document.getElementById("pj-grp-order").value = String(g.route_order || 1);
+      document.getElementById("pj-grp-name").value = g.product_name || "";
+      document.getElementById("pj-grp-members").value = g.members || "";
+      document.getElementById("pj-grp-desc").value = g.description || "";
+      document.getElementById("btn-pj-save-group").textContent = "Simpan Perubahan Kelompok";
+      document.getElementById("btn-pj-cancel-edit").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function cancelEditGroup() {
+      editingGroupId = null;
+      document.getElementById("form-pj-group").reset();
+      document.getElementById("pj-grp-code").disabled = false;
+      document.getElementById("pj-grp-password").required = true;
+      document.getElementById("pj-grp-pw-label").textContent = "Password Akun Kelompok";
+      document.getElementById("pj-grp-password").placeholder = "Minimal 4 karakter";
+      document.getElementById("pj-form-title").textContent = "Buat Akun & Kelompok Baru";
+      document.getElementById("btn-pj-save-group").textContent = "Buat Akun Kelompok & URL Unik";
+      document.getElementById("btn-pj-cancel-edit").classList.add("hidden");
+      if (cachedPjData && cachedPjData.pj) {
+        document.getElementById("pj-grp-class").value = cachedPjData.pj.assigned_class || "Kelas A";
+      }
+      if (cachedPjData && cachedPjData.groups) {
+        document.getElementById("pj-grp-order").value = String(cachedPjData.groups.length + 1);
+      }
+    }
+
+    async function deletePjGroup(groupId, label) {
+      if (!confirm(`Hapus kelompok ${label} beserta akun kelompoknya? Seluruh ulasan untuk kelompok ini juga akan terhapus.`)) return;
+      try {
+        const res = await apiFetch(`/api/pj/groups/${groupId}`, { method: "DELETE" });
+        showToast(res.message, "success");
+        if (String(pjReviewState.groupId) === String(groupId)) {
+          pjReviewState.groupId = "";
+        }
+        await loadPjDashboard();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    }
+
+    function filterReviewsByGroup(groupId) {
+      pjReviewState.groupId = String(groupId || "");
+      pjReviewState.page = 1;
+      document.getElementById("pj-group-filter").value = pjReviewState.groupId;
+      loadPjDashboard().catch((err) => showToast(err.message, "error"));
+    }
+
+    document.getElementById("pj-group-filter").addEventListener("change", (e) => {
+      pjReviewState.groupId = e.target.value;
+      pjReviewState.page = 1;
+      loadPjDashboard().catch((err) => showToast(err.message, "error"));
+    });
+
+    document.getElementById("pj-reviews-search").addEventListener("input", (e) => {
+      pjReviewState.query = e.target.value;
+      pjReviewState.page = 1;
+      clearTimeout(pjSearchTimer);
+      pjSearchTimer = setTimeout(() => {
+        loadPjDashboard().catch((err) => showToast(err.message, "error"));
+      }, 280);
+    });
+
+    document.getElementById("form-pj-group").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        username: document.getElementById("pj-grp-username").value.trim(),
+        password: document.getElementById("pj-grp-password").value,
+        nama: document.getElementById("pj-grp-owner-nama").value.trim(),
+        session_number: Number(document.getElementById("pj-grp-session").value || 1),
+        stand_code: document.getElementById("pj-grp-code").value.trim().toUpperCase(),
+        route_order: Number(document.getElementById("pj-grp-order").value || 1),
+        product_name: document.getElementById("pj-grp-name").value.trim(),
+        members: document.getElementById("pj-grp-members").value.trim(),
+        description: document.getElementById("pj-grp-desc").value.trim(),
+      };
+      const btn = document.getElementById("btn-pj-save-group");
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Menyimpan...";
+      try {
+        if (editingGroupId !== null) {
+          const res = await apiFetch(`/api/pj/groups/${editingGroupId}`, {
+            method: "PUT",
+            body: JSON.stringify(payload),
+          });
+          showToast(res.message, "success");
+          cancelEditGroup();
+        } else {
+          const res = await apiFetch("/api/pj/groups", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+          showToast(res.message, "success");
+          e.target.reset();
+        }
+        await loadPjDashboard();
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = editingGroupId !== null ? "Simpan Perubahan Kelompok" : "Buat Akun Kelompok & URL Unik";
+      }
+    });
+
+    async function loadPjDashboard() {
+      const qs = new URLSearchParams({
+        page: String(pjReviewState.page),
+        page_size: String(pjReviewState.pageSize),
+        q: pjReviewState.query.trim(),
+        group_id: pjReviewState.groupId,
+      });
+      const data = await apiFetch(`/api/pj/dashboard?${qs.toString()}`);
+      cachedPjData = data;
+      const { pj, groups, selected_group_id, stats, reviews, reviews_pagination } = data;
+
+      document.getElementById("pj-identity").textContent = `${pj.nama} (@${pj.username}) • PJ ${pj.assigned_class}`;
+      document.getElementById("pj-class-badge").textContent = pj.assigned_class;
+      document.getElementById("pj-groups-badge").textContent = `${groups.length} Kelompok`;
+      document.getElementById("pj-grp-class").value = pj.assigned_class;
+
+      if (editingGroupId === null) {
+        document.getElementById("pj-grp-order").value = String(groups.length + 1);
+      }
+
+      const filterSelect = document.getElementById("pj-group-filter");
+      const currentVal = selected_group_id ? String(selected_group_id) : "";
+      filterSelect.innerHTML =
+        `<option value="">Semua Kelompok (${groups.length})</option>` +
+        groups
+          .map(
+            (g) =>
+              `<option value="${g.id}">${escapeHtml(g.stand_code)} — ${escapeHtml(g.product_name)} (${g.review_count})</option>`
+          )
+          .join("");
+      filterSelect.value = currentVal;
+
+      const selectedGrp = groups.find((g) => String(g.id) === currentVal);
+      document.getElementById("pj-stats-subtitle").textContent = selectedGrp
+        ? `Statistik khusus ${selectedGrp.stand_code} — ${selectedGrp.product_name}`
+        : `Ringkasan seluruh ${groups.length} kelompok di ${pj.assigned_class}.`;
+
+      const groupsRoot = document.getElementById("pj-groups-list");
+      groupsRoot.innerHTML = groups.length
+        ? groups
+            .map((g) => {
+              const fullUrl = buildAbsoluteGroupUrl(g);
+              return `
+                <div class="route-step" style="margin-bottom: 12px;">
+                  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+                    <div>
+                      <span class="pill">${escapeHtml(g.stand_code)}</span>
+                      <span class="pill neutral">${escapeHtml(g.category)}</span>
+                      <span class="pill warning">Sesi ${g.session_number}</span>
+                      <span class="pill neutral">Akun: @${escapeHtml(g.owner_username)}</span>
+                      <strong style="display:block; margin-top:6px; font-size:1rem;">${escapeHtml(g.product_name)}</strong>
+                      ${g.members ? `<div class="muted">Anggota: ${escapeHtml(g.members)}</div>` : ""}
+                      ${g.description ? `<div class="muted">${escapeHtml(g.description)}</div>` : ""}
+                    </div>
+                    <div style="text-align:right;">
+                      <div>${renderStarsText(g.avg_rating)}</div>
+                      <div class="muted">${g.review_count} penilai • <span class="pos-chip">+${g.pos_count || 0}</span><span class="neg-chip">-${g.neg_count || 0}</span></div>
+                    </div>
+                  </div>
+                  <div class="url-box" style="margin-bottom:8px;">
+                    <span class="url-code">${escapeHtml(fullUrl)}</span>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="copyGroupUrl('${escapeHtml(fullUrl)}', '${escapeHtml(g.stand_code)}')">
+                      ${uiIcon("copy", 14)} Salin URL
+                    </button>
+                  </div>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="filterReviewsByGroup(${g.id})">Lihat Ulasan (${g.review_count})</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="startEditGroup(${g.id})">Edit Kelompok &amp; Akun</button>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="deletePjGroup(${g.id}, '${escapeHtml(g.stand_code)}')">Hapus</button>
+                  </div>
+                </div>
+              `;
+            })
+            .join("")
+        : `<p class="muted">Belum ada kelompok terdaftar di ${escapeHtml(pj.assigned_class)}. Gunakan form di atas untuk membuat akun &amp; kelompok pertama.</p>`;
+
+      document.getElementById("pj-stat-avg").textContent = `${Number(stats.avg_rating).toFixed(2)} / 10`;
+      document.getElementById("pj-stat-count").textContent = stats.review_count;
+
+      const total = stats.review_count || 1;
+      document.getElementById("pj-rating-distribution").innerHTML = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+        .map((score) => {
+          const count = stats.distribution[String(score)] || 0;
+          const pct = Math.round((count / total) * 100);
+          return `
+            <div class="bar-row">
+              <span style="width: 52px; font-weight: 600;">${score} ★</span>
+              <div class="bar-track"><div class="bar-fill" style="width: ${stats.review_count ? pct : 0}%;"></div></div>
+              <span style="width: 40px; text-align: right;" class="muted">${count}</span>
+            </div>
+          `;
+        })
+        .join("");
+
+      const listEl = document.getElementById("pj-anonymous-reviews-list");
+      const meta = reviews_pagination || {
+        page: 1,
+        page_size: 10,
+        total: reviews.length,
+        total_pages: 1,
+      };
+      pjReviewState.page = meta.page;
+
+      listEl.innerHTML = reviews.length
+        ? reviews
+            .map((r, idx) => {
+              const displayNum = meta.total - ((meta.page - 1) * meta.page_size + idx);
+              return `
+            <div class="review-item">
+              <div class="review-meta">
+                <div>
+                  <strong>Penilai Anonim #${Math.max(1, displayNum)}</strong>
+                  <span class="pill neutral" style="font-size:0.72rem; padding:1px 8px; margin-left:6px;">${escapeHtml(r.stand_code)} • ${escapeHtml(r.product_name)}</span>
+                </div>
+                <div>${renderStarsText(r.rating)}</div>
+              </div>
+              <div>${escapeHtml(r.comment)}</div>
+              <div style="margin-top:6px;">${renderSentimentChips(r.pos_keywords, r.neg_keywords)}</div>
+              <div class="muted" style="margin-top:4px;">${escapeHtml(formatDateTime(r.created_at))}</div>
+            </div>
+          `;
+            })
+            .join("")
+        : `<p class="muted">${pjReviewState.query.trim() ? "Tidak ada masukan yang cocok dengan pencarian." : "Belum ada ulasan yang masuk."}</p>`;
+
+      renderPaginationBar("pj-reviews-pagination", meta, (nextPage) => {
+        pjReviewState.page = nextPage;
+        loadPjDashboard().catch((err) => showToast(err.message, "error"));
+      });
+    }
+
+    (async () => {
+      const user = await requireSession("pj_kelas");
+      if (!user) return;
+      try {
+        await loadPjDashboard();
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1047,3 +1047,226 @@ th {
     border: none;
   }
 }
+
+/* Duolingo-style Badge Celebration & Share Animations */
+#confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 999;
+}
+
+@keyframes celebratePopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.62) translateY(24px) rotateX(18deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.04) translateY(-4px) rotateX(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0) rotateX(0deg);
+  }
+}
+
+@keyframes emblemCoinFlip {
+  0% {
+    transform: scale(0.35) rotateY(-540deg);
+  }
+  65% {
+    transform: scale(1.16) rotateY(16deg);
+  }
+  85% {
+    transform: scale(0.96) rotateY(-6deg);
+  }
+  100% {
+    transform: scale(1) rotateY(0deg);
+  }
+}
+
+@keyframes haloPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.16);
+    opacity: 0.9;
+  }
+}
+
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-22deg);
+  }
+}
+
+@keyframes shareCardReveal {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateY(-24deg) scale(0.84) translateY(16px);
+  }
+  65% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(4deg) scale(1.02) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateY(0deg) scale(1) translateY(0);
+  }
+}
+
+.celebrate-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%);
+  border: 2px solid #6ee7b7;
+  animation: celebratePopIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.celebrate-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.72), transparent);
+  pointer-events: none;
+  animation: shimmerSweep 1.25s ease-out 0.2s 1;
+}
+
+.celebrate-emblem-stage {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  margin: 6px auto 14px;
+  display: grid;
+  place-items: center;
+}
+
+.celebrate-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.34) 0%, rgba(79, 70, 229, 0.12) 60%, transparent 75%);
+  animation: haloPulse 1.8s ease-in-out infinite;
+}
+
+.celebrate-emblem {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  animation: emblemCoinFlip 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.celebrate-points-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #b45309;
+  font-weight: 800;
+  font-size: 0.95rem;
+  border: 1px solid #fcd34d;
+  margin: 8px 0 12px;
+}
+
+.share-card-3d-wrap {
+  position: relative;
+  display: inline-block;
+  border-radius: 16px;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  transition: transform 0.18s ease-out;
+  will-change: transform;
+}
+
+.share-card-3d-wrap.reveal {
+  animation: shareCardReveal 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.share-card-3d-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  pointer-events: none;
+  animation: shimmerSweep 1.15s ease-out 0.25s 1;
+}
+
+/* Word Counter & Static URL Helpers */
+.word-meter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.word-meter-badge {
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.word-meter-badge.ready {
+  background: var(--success-soft);
+  color: #047857;
+}
+
+.url-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 7px 10px;
+}
+
+.url-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  color: var(--primary);
+  word-break: break-all;
+  flex: 1 1 180px;
+}
+
+.group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 10px;
+}
+
+.group-card-item {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--surface-alt);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.group-card-item.reviewed {
+  background: #f0fdf4;
+  border-color: #86efac;
+}
