@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dashboard PJ Kelas — ExpoQuest</title>
   <link rel="stylesheet" href="/css/style.css?v=12" />
 </head>
+
 <body>
   <header class="topbar no-print">
     <div class="topbar-inner">
@@ -31,7 +33,8 @@
         <div class="card-header">
           <div>
             <h2 class="card-title" id="pj-form-title">Buat Akun &amp; Kelompok Baru</h2>
-            <p class="card-subtitle">Setiap kelompok mendapat <strong>1 akun login kelompok</strong> (<code>/owner/login</code>) &amp; <strong>1 URL unik statis</strong>.</p>
+            <p class="card-subtitle">Setiap kelompok mendapat <strong>1 akun login kelompok</strong> &amp; <strong>1 URL
+                unik statis</strong>.</p>
           </div>
         </div>
 
@@ -49,8 +52,8 @@
 
           <div class="grid-2">
             <div class="form-group">
-              <label for="pj-grp-owner-nama">Nama Perwakilan / Akun Kelompok</label>
-              <input id="pj-grp-owner-nama" type="text" placeholder="Contoh: Kelompok 1 Kelas A" />
+              <label for="pj-grp-owner-nama">Nama Kelompok</label>
+              <input id="pj-grp-owner-nama" type="text" required placeholder="Contoh: Kelompok 1" />
             </div>
             <div class="form-group">
               <label for="pj-grp-class">Kelas (Terkunci)</label>
@@ -76,11 +79,11 @@
           <div class="grid-2">
             <div class="form-group">
               <label for="pj-grp-code">Kode Kelompok (Opsional)</label>
-              <input id="pj-grp-code" type="text" placeholder="Kosongkan untuk otomatis (mis: KLP-A01)" />
+              <input id="pj-grp-code" type="text" placeholder="Kosongkan untuk otomatis" />
             </div>
             <div class="form-group">
-              <label for="pj-grp-name">Nama Kelompok / Judul Presentasi</label>
-              <input id="pj-grp-name" type="text" required placeholder="Contoh: Kelompok 1 — Sistem Monitoring Belajar" />
+              <label for="pj-grp-name">Judul Presentasi</label>
+              <input id="pj-grp-name" type="text" required placeholder="Contoh: Sistem Monitoring Belajar Adaptif" />
             </div>
           </div>
 
@@ -105,28 +108,31 @@
         </form>
       </section>
 
-      <!-- Statistik Rating 1-10 Bintang -->
+      <!-- Ringkasan Kelompok Kelas -->
       <section class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Statistik Penilaian Kelas (1–10 Bintang)</h2>
-            <p class="card-subtitle" id="pj-stats-subtitle">Ringkasan seluruh kelompok dalam kelas Anda.</p>
+            <h2 class="card-title">Ringkasan Kelompok Kelas</h2>
+            <p class="card-subtitle" id="pj-summary-subtitle">Rekap jumlah kelompok dan pembagian sesi di kelas Anda.</p>
           </div>
         </div>
 
         <div class="grid-2" style="margin-bottom: 18px;">
           <div class="kpi" style="box-shadow: none; background: var(--surface-alt);">
-            <div class="kpi-label">Rata-rata Rating</div>
-            <div class="kpi-value" id="pj-stat-avg">0.00 / 10</div>
+            <div class="kpi-label">Total Kelompok</div>
+            <div class="kpi-value" id="pj-stat-total-groups">0</div>
           </div>
           <div class="kpi" style="box-shadow: none; background: var(--surface-alt);">
-            <div class="kpi-label">Total Penilai Masuk</div>
-            <div class="kpi-value" id="pj-stat-count">0</div>
-            <div class="muted">Masukan diterima</div>
+            <div class="kpi-label">Kelas Dikelola</div>
+            <div class="kpi-value" id="pj-stat-class-name">-</div>
           </div>
         </div>
 
-        <div id="pj-rating-distribution"></div>
+        <div id="pj-session-distribution" style="margin-bottom: 16px;"></div>
+
+        <div class="profile-kv">
+          <strong>Privasi Penilaian:</strong> Rating dan ulasan penilai bersifat rahasia per kelompok dan hanya dapat dilihat oleh masing-masing akun Kelompok (<code>/owner/login</code>), Dosen, serta Admin.
+        </div>
       </section>
     </div>
 
@@ -135,30 +141,12 @@
       <div class="card-header">
         <div>
           <h2 class="card-title">Daftar Kelompok &amp; Akun Kelas Ini</h2>
-          <p class="card-subtitle">Kelompok dapat login di <code>/owner/login</code> dengan username &amp; password yang Anda buat untuk edit profil &amp; melihat ulasan kelompoknya sendiri.</p>
+          <p class="card-subtitle">Kelompok dapat login dengan username &amp; password yang
+            Anda buat untuk edit profil &amp; melihat ulasan kelompoknya sendiri.</p>
         </div>
         <button type="button" class="btn btn-secondary btn-sm" onclick="copyAllGroupUrls()">Salin Semua URL</button>
       </div>
       <div id="pj-groups-list"></div>
-    </section>
-
-    <!-- Ulasan Anonim + Sentimen -->
-    <section class="card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Masukan Penilai Kelas (Anonim)</h2>
-          <p class="card-subtitle">Identitas mahasiswa penilai disembunyikan; keyword positif &amp; negatif otomatis ditandai.</p>
-        </div>
-        <span class="pill neutral">Mode Anonim Aktif</span>
-      </div>
-      <div class="list-toolbar">
-        <select id="pj-group-filter" style="flex: 0 1 260px;" aria-label="Filter kelompok">
-          <option value="">Semua Kelompok di Kelas Ini</option>
-        </select>
-        <input type="search" id="pj-reviews-search" placeholder="Cari isi komentar atau nama kelompok..." aria-label="Cari masukan penilai" />
-      </div>
-      <div id="pj-anonymous-reviews-list"></div>
-      <div id="pj-reviews-pagination"></div>
     </section>
   </main>
 
@@ -166,8 +154,6 @@
   <script>
     let cachedPjData = null;
     let editingGroupId = null;
-    let pjReviewState = { page: 1, pageSize: 10, query: "", groupId: "" };
-    let pjSearchTimer = null;
 
     function buildAbsoluteGroupUrl(g) {
       const path = g.review_url_path || `/r/${g.url_slug || g.stand_code}`;
@@ -214,6 +200,19 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
+    function getNextOrderForSession(sessionNum) {
+      const groups = (cachedPjData && cachedPjData.groups) || [];
+      const sameSess = groups.filter((g) => Number(g.session_number || 1) === Number(sessionNum || 1));
+      const maxOrder = sameSess.reduce((mx, g) => Math.max(mx, Number(g.route_order || 0)), 0);
+      return maxOrder + 1;
+    }
+
+    document.getElementById("pj-grp-session").addEventListener("change", (e) => {
+      if (editingGroupId === null) {
+        document.getElementById("pj-grp-order").value = String(getNextOrderForSession(e.target.value));
+      }
+    });
+
     function cancelEditGroup() {
       editingGroupId = null;
       document.getElementById("form-pj-group").reset();
@@ -227,46 +226,21 @@
       if (cachedPjData && cachedPjData.pj) {
         document.getElementById("pj-grp-class").value = cachedPjData.pj.assigned_class || "Kelas A";
       }
-      if (cachedPjData && cachedPjData.groups) {
-        document.getElementById("pj-grp-order").value = String(cachedPjData.groups.length + 1);
-      }
+      document.getElementById("pj-grp-order").value = String(
+        getNextOrderForSession(document.getElementById("pj-grp-session").value || 1)
+      );
     }
 
     async function deletePjGroup(groupId, label) {
-      if (!confirm(`Hapus kelompok ${label} beserta akun kelompoknya? Seluruh ulasan untuk kelompok ini juga akan terhapus.`)) return;
+      if (!confirm(`Hapus kelompok ${label} beserta akun kelompoknya? Seluruh data untuk kelompok ini juga akan terhapus.`)) return;
       try {
         const res = await apiFetch(`/api/pj/groups/${groupId}`, { method: "DELETE" });
         showToast(res.message, "success");
-        if (String(pjReviewState.groupId) === String(groupId)) {
-          pjReviewState.groupId = "";
-        }
         await loadPjDashboard();
       } catch (err) {
         showToast(err.message, "error");
       }
     }
-
-    function filterReviewsByGroup(groupId) {
-      pjReviewState.groupId = String(groupId || "");
-      pjReviewState.page = 1;
-      document.getElementById("pj-group-filter").value = pjReviewState.groupId;
-      loadPjDashboard().catch((err) => showToast(err.message, "error"));
-    }
-
-    document.getElementById("pj-group-filter").addEventListener("change", (e) => {
-      pjReviewState.groupId = e.target.value;
-      pjReviewState.page = 1;
-      loadPjDashboard().catch((err) => showToast(err.message, "error"));
-    });
-
-    document.getElementById("pj-reviews-search").addEventListener("input", (e) => {
-      pjReviewState.query = e.target.value;
-      pjReviewState.page = 1;
-      clearTimeout(pjSearchTimer);
-      pjSearchTimer = setTimeout(() => {
-        loadPjDashboard().catch((err) => showToast(err.message, "error"));
-      }, 280);
-    });
 
     document.getElementById("form-pj-group").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -311,15 +285,9 @@
     });
 
     async function loadPjDashboard() {
-      const qs = new URLSearchParams({
-        page: String(pjReviewState.page),
-        page_size: String(pjReviewState.pageSize),
-        q: pjReviewState.query.trim(),
-        group_id: pjReviewState.groupId,
-      });
-      const data = await apiFetch(`/api/pj/dashboard?${qs.toString()}`);
+      const data = await apiFetch("/api/pj/dashboard");
       cachedPjData = data;
-      const { pj, groups, selected_group_id, stats, reviews, reviews_pagination } = data;
+      const { pj, groups, session_counts } = data;
 
       document.getElementById("pj-identity").textContent = `${pj.nama} (@${pj.username}) • PJ ${pj.assigned_class}`;
       document.getElementById("pj-class-badge").textContent = pj.assigned_class;
@@ -327,46 +295,47 @@
       document.getElementById("pj-grp-class").value = pj.assigned_class;
 
       if (editingGroupId === null) {
-        document.getElementById("pj-grp-order").value = String(groups.length + 1);
+        document.getElementById("pj-grp-order").value = String(
+          getNextOrderForSession(document.getElementById("pj-grp-session").value || 1)
+        );
       }
 
-      const filterSelect = document.getElementById("pj-group-filter");
-      const currentVal = selected_group_id ? String(selected_group_id) : "";
-      filterSelect.innerHTML =
-        `<option value="">Semua Kelompok (${groups.length})</option>` +
-        groups
-          .map(
-            (g) =>
-              `<option value="${g.id}">${escapeHtml(g.stand_code)} — ${escapeHtml(g.product_name)} (${g.review_count})</option>`
-          )
-          .join("");
-      filterSelect.value = currentVal;
+      document.getElementById("pj-summary-subtitle").textContent = `Rekap ${groups.length} kelompok terdaftar di ${pj.assigned_class}.`;
+      document.getElementById("pj-stat-total-groups").textContent = groups.length;
+      document.getElementById("pj-stat-class-name").textContent = pj.assigned_class;
 
-      const selectedGrp = groups.find((g) => String(g.id) === currentVal);
-      document.getElementById("pj-stats-subtitle").textContent = selectedGrp
-        ? `Statistik khusus ${selectedGrp.stand_code} — ${selectedGrp.product_name}`
-        : `Ringkasan seluruh ${groups.length} kelompok di ${pj.assigned_class}.`;
+      const totalGroups = groups.length || 1;
+      const counts = session_counts || { "1": 0, "2": 0, "3": 0 };
+      document.getElementById("pj-session-distribution").innerHTML = [1, 2, 3]
+        .map((sess) => {
+          const count = counts[String(sess)] || 0;
+          const pct = Math.round((count / totalGroups) * 100);
+          return `
+            <div class="bar-row">
+              <span style="width: 56px; font-weight: 600;">Sesi ${sess}</span>
+              <div class="bar-track"><div class="bar-fill" style="width: ${groups.length ? pct : 0}%;"></div></div>
+              <span style="width: 64px; text-align: right;" class="muted">${count} klp</span>
+            </div>
+          `;
+        })
+        .join("");
 
       const groupsRoot = document.getElementById("pj-groups-list");
       groupsRoot.innerHTML = groups.length
         ? groups
-            .map((g) => {
-              const fullUrl = buildAbsoluteGroupUrl(g);
-              return `
+          .map((g) => {
+            const fullUrl = buildAbsoluteGroupUrl(g);
+            return `
                 <div class="route-step" style="margin-bottom: 12px;">
                   <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
                     <div>
                       <span class="pill">${escapeHtml(g.stand_code)}</span>
+                      <span class="pill neutral">${escapeHtml(g.owner_name)} (@${escapeHtml(g.owner_username)})</span>
                       <span class="pill neutral">${escapeHtml(g.category)}</span>
-                      <span class="pill warning">Sesi ${g.session_number}</span>
-                      <span class="pill neutral">Akun: @${escapeHtml(g.owner_username)}</span>
+                      <span class="pill warning">Sesi ${g.session_number} • Urutan #${g.route_order}</span>
                       <strong style="display:block; margin-top:6px; font-size:1rem;">${escapeHtml(g.product_name)}</strong>
                       ${g.members ? `<div class="muted">Anggota: ${escapeHtml(g.members)}</div>` : ""}
                       ${g.description ? `<div class="muted">${escapeHtml(g.description)}</div>` : ""}
-                    </div>
-                    <div style="text-align:right;">
-                      <div>${renderStarsText(g.avg_rating)}</div>
-                      <div class="muted">${g.review_count} penilai • <span class="pos-chip">+${g.pos_count || 0}</span><span class="neg-chip">-${g.neg_count || 0}</span></div>
                     </div>
                   </div>
                   <div class="url-box" style="margin-bottom:8px;">
@@ -376,69 +345,14 @@
                     </button>
                   </div>
                   <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="filterReviewsByGroup(${g.id})">Lihat Ulasan (${g.review_count})</button>
                     <button type="button" class="btn btn-secondary btn-sm" onclick="startEditGroup(${g.id})">Edit Kelompok &amp; Akun</button>
                     <button type="button" class="btn btn-danger btn-sm" onclick="deletePjGroup(${g.id}, '${escapeHtml(g.stand_code)}')">Hapus</button>
                   </div>
                 </div>
               `;
-            })
-            .join("")
+          })
+          .join("")
         : `<p class="muted">Belum ada kelompok terdaftar di ${escapeHtml(pj.assigned_class)}. Gunakan form di atas untuk membuat akun &amp; kelompok pertama.</p>`;
-
-      document.getElementById("pj-stat-avg").textContent = `${Number(stats.avg_rating).toFixed(2)} / 10`;
-      document.getElementById("pj-stat-count").textContent = stats.review_count;
-
-      const total = stats.review_count || 1;
-      document.getElementById("pj-rating-distribution").innerHTML = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
-        .map((score) => {
-          const count = stats.distribution[String(score)] || 0;
-          const pct = Math.round((count / total) * 100);
-          return `
-            <div class="bar-row">
-              <span style="width: 52px; font-weight: 600;">${score} ★</span>
-              <div class="bar-track"><div class="bar-fill" style="width: ${stats.review_count ? pct : 0}%;"></div></div>
-              <span style="width: 40px; text-align: right;" class="muted">${count}</span>
-            </div>
-          `;
-        })
-        .join("");
-
-      const listEl = document.getElementById("pj-anonymous-reviews-list");
-      const meta = reviews_pagination || {
-        page: 1,
-        page_size: 10,
-        total: reviews.length,
-        total_pages: 1,
-      };
-      pjReviewState.page = meta.page;
-
-      listEl.innerHTML = reviews.length
-        ? reviews
-            .map((r, idx) => {
-              const displayNum = meta.total - ((meta.page - 1) * meta.page_size + idx);
-              return `
-            <div class="review-item">
-              <div class="review-meta">
-                <div>
-                  <strong>Penilai Anonim #${Math.max(1, displayNum)}</strong>
-                  <span class="pill neutral" style="font-size:0.72rem; padding:1px 8px; margin-left:6px;">${escapeHtml(r.stand_code)} • ${escapeHtml(r.product_name)}</span>
-                </div>
-                <div>${renderStarsText(r.rating)}</div>
-              </div>
-              <div>${escapeHtml(r.comment)}</div>
-              <div style="margin-top:6px;">${renderSentimentChips(r.pos_keywords, r.neg_keywords)}</div>
-              <div class="muted" style="margin-top:4px;">${escapeHtml(formatDateTime(r.created_at))}</div>
-            </div>
-          `;
-            })
-            .join("")
-        : `<p class="muted">${pjReviewState.query.trim() ? "Tidak ada masukan yang cocok dengan pencarian." : "Belum ada ulasan yang masuk."}</p>`;
-
-      renderPaginationBar("pj-reviews-pagination", meta, (nextPage) => {
-        pjReviewState.page = nextPage;
-        loadPjDashboard().catch((err) => showToast(err.message, "error"));
-      });
     }
 
     (async () => {
@@ -452,4 +366,5 @@
     })();
   </script>
 </body>
+
 </html>

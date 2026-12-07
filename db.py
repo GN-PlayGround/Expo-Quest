@@ -193,12 +193,43 @@ def _migrate_existing_schema(conn: Connection[dict[str, Any]]) -> None:
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS features TEXT NOT NULL DEFAULT ''")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS user_limit TEXT NOT NULL DEFAULT ''")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS target_users TEXT NOT NULL DEFAULT ''")
+    conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS images_json TEXT NOT NULL DEFAULT '[]'")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS zone TEXT NOT NULL DEFAULT 'Sesi 1'")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS route_order INTEGER NOT NULL DEFAULT 1")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS session_number INTEGER NOT NULL DEFAULT 1")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS url_slug TEXT NOT NULL DEFAULT ''")
     conn.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_products_url_slug ON products (LOWER(url_slug)) WHERE url_slug <> ''"
+    )
+
+    # Ensure route_order is unique within each (category, session_number)
+    has_dup_order = conn.execute(
+        """
+        SELECT 1 FROM products
+        GROUP BY category, session_number, route_order
+        HAVING COUNT(*) > 1
+        LIMIT 1
+        """
+    ).fetchone()
+    if has_dup_order is not None:
+        conn.execute(
+            """
+            WITH ranked AS (
+                SELECT id,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY category, session_number
+                           ORDER BY route_order ASC, id ASC
+                       ) AS new_order
+                FROM products
+            )
+            UPDATE products p
+            SET route_order = ranked.new_order
+            FROM ranked
+            WHERE p.id = ranked.id AND p.route_order IS DISTINCT FROM ranked.new_order
+            """
+        )
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_products_class_session_order ON products (category, session_number, route_order)"
     )
 
     # Backfill static url_slug for any group rows missing one
@@ -329,6 +360,7 @@ def init_db() -> None:
             features TEXT NOT NULL DEFAULT '',
             user_limit TEXT NOT NULL DEFAULT '',
             target_users TEXT NOT NULL DEFAULT '',
+            images_json TEXT NOT NULL DEFAULT '[]',
             zone TEXT NOT NULL DEFAULT 'Sesi 1',
             route_order INTEGER NOT NULL DEFAULT 1,
             badge_name TEXT NOT NULL,

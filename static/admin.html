@@ -136,7 +136,7 @@
               </select>
             </div>
             <div class="form-group">
-              <label for="acc-nama">Nama PJ Kelas / Kelompok / Dosen</label>
+              <label for="acc-nama" id="acc-nama-label">Nama PJ Kelas</label>
               <input id="acc-nama" type="text" required placeholder="Contoh: PJ Kelas A" />
             </div>
           </div>
@@ -188,8 +188,8 @@
 
             <div class="grid-2">
               <div class="form-group">
-                <label for="own-product">Judul Presentasi / Kelompok</label>
-                <input id="own-product" type="text" placeholder="Contoh: Kelompok 1 — Sistem Monitoring" />
+                <label for="own-product">Judul Presentasi</label>
+                <input id="own-product" type="text" placeholder="Contoh: Sistem Monitoring Belajar Adaptif" />
               </div>
               <div class="form-group">
                 <label for="own-members">Anggota Kelompok</label>
@@ -253,8 +253,8 @@
           <table>
             <thead>
               <tr>
-                <th>Kelompok &amp; Profil</th>
-                <th>Akun Kelompok</th>
+                <th>Judul Presentasi &amp; Profil</th>
+                <th>Nama Kelompok &amp; Akun</th>
                 <th>Statistik Live</th>
                 <th>Aksi</th>
               </tr>
@@ -266,12 +266,46 @@
       </section>
     </div>
 
-    <!-- Tabs: Mahasiswa, Semua Ulasan, & Dosen/Admin -->
+    <!-- Kelola Akun PJ Kelas, Dosen & Kelompok (Visible Card) -->
+    <section class="card" id="staff-accounts-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Kelola Akun (PJ Kelas, Dosen &amp; Kelompok)</h2>
+          <p class="card-subtitle">Lihat, cari, edit (nama, username, kelas/NIP, reset password), dan hapus akun PJ Kelas, Dosen, maupun Kelompok.</p>
+        </div>
+      </div>
+      <div class="list-toolbar">
+        <select id="filter-staff-role" style="flex: 0 1 220px;" aria-label="Filter role akun">
+          <option value="all">Semua Role Akun</option>
+          <option value="pj_kelas">PJ Kelas</option>
+          <option value="dosen">Dosen / Pimpinan</option>
+          <option value="owner">Kelompok (Owner)</option>
+          <option value="admin">Super Admin</option>
+        </select>
+        <input type="search" id="search-staff" placeholder="Cari nama, username, NIP, atau kelas..." aria-label="Cari akun" />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Nama</th>
+              <th>Username</th>
+              <th>NIP / Kelas / Kelompok</th>
+              <th>Role</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="admin-staff-tbody"></tbody>
+        </table>
+      </div>
+      <div id="staff-pagination"></div>
+    </section>
+
+    <!-- Tabs: Mahasiswa & Semua Ulasan -->
     <section class="card">
       <div class="tabs">
         <button type="button" class="tab-btn active" id="tab-visitors" onclick="switchAdminTab('visitors')">Mahasiswa</button>
         <button type="button" class="tab-btn" id="tab-reviews" onclick="switchAdminTab('reviews')">Ulasan &amp; Sentimen</button>
-        <button type="button" class="tab-btn" id="tab-staff" onclick="switchAdminTab('staff')">Pimpinan, Dosen &amp; PJ Kelas</button>
       </div>
 
       <div id="panel-visitors">
@@ -315,24 +349,6 @@
         </div>
         <div id="reviews-pagination"></div>
       </div>
-
-      <div id="panel-staff" class="hidden">
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Nama</th>
-                <th>Username</th>
-                <th>NIP / Kelas</th>
-                <th>Role</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
-            <tbody id="admin-staff-tbody"></tbody>
-          </table>
-        </div>
-        <div id="staff-pagination"></div>
-      </div>
     </section>
   </main>
 
@@ -341,6 +357,127 @@
       <h3 id="modal-qr-title" style="margin: 0 0 12px;">QR Tenan</h3>
       <div id="modal-qr-svg" style="display: flex; justify-content: center; margin-bottom: 14px;"></div>
       <button type="button" class="btn btn-secondary btn-sm" onclick="closeQrModal()">Tutup</button>
+    </div>
+  </div>
+
+  <!-- Modal Edit Akun (PJ Kelas / Dosen / Owner) -->
+  <div class="modal-backdrop" id="edit-account-modal" onclick="if(event.target === this) closeEditAccountModal()">
+    <div class="modal-card" style="text-align: left; max-width: 480px; max-height: 90vh; overflow-y: auto;">
+      <div class="card-header" style="margin-bottom: 10px;">
+        <div>
+          <h3 id="edit-acc-title" style="margin: 0;">Edit Akun</h3>
+          <p class="muted" id="edit-acc-subtitle" style="margin: 4px 0 0;">Perbarui data akun atau reset password.</p>
+        </div>
+      </div>
+      <form id="form-edit-account">
+        <input type="hidden" id="edit-acc-id" />
+        <input type="hidden" id="edit-acc-role" />
+        <div class="form-group">
+          <label for="edit-acc-nama">Nama</label>
+          <input id="edit-acc-nama" type="text" required />
+        </div>
+        <div class="form-group">
+          <label for="edit-acc-username">Username</label>
+          <input id="edit-acc-username" type="text" required />
+        </div>
+        <div class="form-group hidden" id="edit-acc-pj-group">
+          <label for="edit-acc-class">Kelas yang Dikelola</label>
+          <select id="edit-acc-class">
+            <option value="Kelas A">Kelas A</option>
+            <option value="Kelas B">Kelas B</option>
+            <option value="Kelas C">Kelas C</option>
+          </select>
+        </div>
+        <div class="form-group hidden" id="edit-acc-dosen-group">
+          <label for="edit-acc-nip">NIP (Opsional)</label>
+          <input id="edit-acc-nip" type="text" placeholder="Masukkan NIP" />
+        </div>
+        <div class="form-group">
+          <label for="edit-acc-password">Password Baru (Kosongkan jika tidak diubah)</label>
+          <input id="edit-acc-password" type="password" minlength="4" placeholder="Minimal 4 karakter" />
+        </div>
+        <div style="display: flex; gap: 8px; justify-content: flex-end;">
+          <button type="button" class="btn btn-secondary" onclick="closeEditAccountModal()">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-edit-account">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Edit Kelompok & Akun Owner -->
+  <div class="modal-backdrop" id="edit-group-modal" onclick="if(event.target === this) closeEditGroupModal()">
+    <div class="modal-card" style="text-align: left; max-width: 560px; max-height: 90vh; overflow-y: auto;">
+      <div class="card-header" style="margin-bottom: 10px;">
+        <div>
+          <h3 id="edit-grp-title" style="margin: 0;">Edit Kelompok</h3>
+          <p class="muted" style="margin: 4px 0 0;">Perbarui profil kelompok dan akun login kelompoknya.</p>
+        </div>
+      </div>
+      <form id="form-edit-group">
+        <input type="hidden" id="edit-grp-id" />
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="edit-grp-owner-nama">Nama Kelompok</label>
+            <input id="edit-grp-owner-nama" type="text" required placeholder="Contoh: Kelompok 1" />
+          </div>
+          <div class="form-group">
+            <label for="edit-grp-owner-username">Username Akun</label>
+            <input id="edit-grp-owner-username" type="text" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="edit-grp-owner-password">Password Baru (Kosongkan jika tetap)</label>
+          <input id="edit-grp-owner-password" type="password" minlength="4" placeholder="Minimal 4 karakter" />
+        </div>
+        <div class="form-group">
+          <label for="edit-grp-product">Judul Presentasi</label>
+          <input id="edit-grp-product" type="text" required placeholder="Contoh: Sistem Monitoring Belajar Adaptif" />
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="edit-grp-category">Kelas</label>
+            <select id="edit-grp-category">
+              <option value="Kelas A">Kelas A</option>
+              <option value="Kelas B">Kelas B</option>
+              <option value="Kelas C">Kelas C</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="edit-grp-session">Sesi Streaming</label>
+            <select id="edit-grp-session">
+              <option value="1">Sesi 1</option>
+              <option value="2">Sesi 2</option>
+              <option value="3">Sesi 3</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="edit-grp-order">Urutan Tampil</label>
+            <input id="edit-grp-order" type="text" value="1" />
+          </div>
+          <div class="form-group">
+            <label for="edit-grp-target">Sasaran Pengguna</label>
+            <input id="edit-grp-target" type="text" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="edit-grp-members">Anggota Kelompok</label>
+          <input id="edit-grp-members" type="text" />
+        </div>
+        <div class="form-group">
+          <label for="edit-grp-features">Poin / Fitur Utama</label>
+          <input id="edit-grp-features" type="text" />
+        </div>
+        <div class="form-group">
+          <label for="edit-grp-desc">Deskripsi Presentasi</label>
+          <textarea id="edit-grp-desc"></textarea>
+        </div>
+        <div style="display: flex; gap: 8px; justify-content: flex-end;">
+          <button type="button" class="btn btn-secondary" onclick="closeEditGroupModal()">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-edit-group">Simpan Perubahan</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -353,10 +490,27 @@
       document.getElementById("pj-fields").classList.toggle("hidden", role !== "pj_kelas");
       document.getElementById("owner-fields").classList.toggle("hidden", role !== "owner");
       document.getElementById("dosen-fields").classList.toggle("hidden", role !== "dosen");
+
+      const namaLabel = document.getElementById("acc-nama-label");
+      const namaInput = document.getElementById("acc-nama");
+      const userInput = document.getElementById("acc-username");
+      if (role === "owner") {
+        if (namaLabel) namaLabel.textContent = "Nama Kelompok";
+        if (namaInput) namaInput.placeholder = "Contoh: Kelompok 1";
+        if (userInput) userInput.placeholder = "Contoh: klp_a01";
+      } else if (role === "dosen") {
+        if (namaLabel) namaLabel.textContent = "Nama Dosen / Pimpinan";
+        if (namaInput) namaInput.placeholder = "Contoh: Dr. Budi Santoso, M.Kom.";
+        if (userInput) userInput.placeholder = "Contoh: dosen_budi";
+      } else {
+        if (namaLabel) namaLabel.textContent = "Nama PJ Kelas";
+        if (namaInput) namaInput.placeholder = "Contoh: PJ Kelas A";
+        if (userInput) userInput.placeholder = "Contoh: pj_kelas_a";
+      }
     }
 
     function switchAdminTab(tab) {
-      ["visitors", "reviews", "staff"].forEach((t) => {
+      ["visitors", "reviews"].forEach((t) => {
         document.getElementById(`tab-${t}`).classList.toggle("active", t === tab);
         document.getElementById(`panel-${t}`).classList.toggle("hidden", t !== tab);
       });
@@ -404,13 +558,126 @@
       renderLeaderboardWidget("live-leaderboard-card", liveData, null, { isLive: true });
     }
 
-    const standsPager = { page: 1, pageSize: 10, query: "" };
+    const standsPager = { page: 1, pageSize: 10, query: "", items: [] };
     const visitorsPager = { page: 1, pageSize: 15, query: "" };
     const reviewsPager = { page: 1, pageSize: 15, query: "" };
-    const staffPager = { page: 1, pageSize: 10, list: [] };
+    const staffPager = { page: 1, pageSize: 10, query: "", roleFilter: "all", list: [] };
+
+    function openEditAccountModal(userId) {
+      const acc = staffPager.list.find((item) => item.id === userId);
+      if (!acc) return;
+      document.getElementById("edit-acc-id").value = String(acc.id);
+      document.getElementById("edit-acc-role").value = acc.role;
+      document.getElementById("edit-acc-title").textContent = `Edit Akun (${acc.role})`;
+      document.getElementById("edit-acc-subtitle").textContent = `Mengubah akun @${acc.username}`;
+      document.getElementById("edit-acc-nama").value = acc.nama || "";
+      document.getElementById("edit-acc-username").value = acc.username || "";
+      document.getElementById("edit-acc-password").value = "";
+      document.getElementById("edit-acc-pj-group").classList.toggle("hidden", acc.role !== "pj_kelas");
+      document.getElementById("edit-acc-dosen-group").classList.toggle("hidden", acc.role !== "dosen");
+      if (acc.role === "pj_kelas") {
+        document.getElementById("edit-acc-class").value = acc.assigned_class || "Kelas A";
+      }
+      if (acc.role === "dosen") {
+        document.getElementById("edit-acc-nip").value = acc.nip || "";
+      }
+      document.getElementById("edit-account-modal").classList.add("open");
+    }
+
+    function closeEditAccountModal() {
+      document.getElementById("edit-account-modal").classList.remove("open");
+    }
+
+    function openEditGroupModal(groupId) {
+      const grp = standsPager.items.find((item) => item.product_id === groupId);
+      if (!grp) return;
+      document.getElementById("edit-grp-id").value = String(grp.product_id);
+      document.getElementById("edit-grp-title").textContent = `Edit Kelompok (${grp.stand_code})`;
+      document.getElementById("edit-grp-owner-nama").value = grp.owner_name || "";
+      document.getElementById("edit-grp-owner-username").value = grp.owner_username || "";
+      document.getElementById("edit-grp-owner-password").value = "";
+      document.getElementById("edit-grp-product").value = grp.product_name || "";
+      document.getElementById("edit-grp-category").value = grp.category || "Kelas A";
+      document.getElementById("edit-grp-session").value = String(grp.session_number || 1);
+      document.getElementById("edit-grp-order").value = String(grp.route_order || 1);
+      document.getElementById("edit-grp-target").value = grp.target_users || "";
+      document.getElementById("edit-grp-members").value = grp.members || "";
+      document.getElementById("edit-grp-features").value = grp.features || "";
+      document.getElementById("edit-grp-desc").value = grp.description || "";
+      document.getElementById("edit-group-modal").classList.add("open");
+    }
+
+    function closeEditGroupModal() {
+      document.getElementById("edit-group-modal").classList.remove("open");
+    }
+
+    document.getElementById("form-edit-account").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const userId = document.getElementById("edit-acc-id").value;
+      const payload = {
+        nama: document.getElementById("edit-acc-nama").value.trim(),
+        username: document.getElementById("edit-acc-username").value.trim(),
+        password: document.getElementById("edit-acc-password").value,
+        assigned_class: document.getElementById("edit-acc-class").value,
+        nip: document.getElementById("edit-acc-nip").value.trim(),
+      };
+      const btn = document.getElementById("btn-save-edit-account");
+      btn.disabled = true;
+      btn.textContent = "Menyimpan...";
+      try {
+        const res = await apiFetch(`/api/admin/accounts/${userId}`, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        });
+        showToast(res.message, "success");
+        closeEditAccountModal();
+        await Promise.all([loadAdminOverview(), loadLiveRanking()]);
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Simpan Perubahan";
+      }
+    });
+
+    document.getElementById("form-edit-group").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const groupId = document.getElementById("edit-grp-id").value;
+      const payload = {
+        nama: document.getElementById("edit-grp-owner-nama").value.trim(),
+        username: document.getElementById("edit-grp-owner-username").value.trim(),
+        password: document.getElementById("edit-grp-owner-password").value,
+        product_name: document.getElementById("edit-grp-product").value.trim(),
+        category: document.getElementById("edit-grp-category").value,
+        session_number: Number(document.getElementById("edit-grp-session").value || 1),
+        route_order: Number(document.getElementById("edit-grp-order").value || 1),
+        target_users: document.getElementById("edit-grp-target").value.trim(),
+        members: document.getElementById("edit-grp-members").value.trim(),
+        features: document.getElementById("edit-grp-features").value.trim(),
+        description: document.getElementById("edit-grp-desc").value.trim(),
+      };
+      const btn = document.getElementById("btn-save-edit-group");
+      btn.disabled = true;
+      btn.textContent = "Menyimpan...";
+      try {
+        const res = await apiFetch(`/api/admin/groups/${groupId}`, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        });
+        showToast(res.message, "success");
+        closeEditGroupModal();
+        await Promise.all([loadAdminOverview(), loadLiveRanking()]);
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Simpan Perubahan";
+      }
+    });
 
     function renderAdminStandsRows(items, meta) {
       standsPager.page = meta.page;
+      standsPager.items = items;
       const standsBody = document.getElementById("admin-stands-tbody");
       standsBody.innerHTML = items.length
         ? items
@@ -420,7 +687,7 @@
             <tr>
               <td>
                 <strong>${escapeHtml(st.product_name)}</strong>
-                <div class="muted">${escapeHtml(st.stand_code)} • ${escapeHtml(st.category)} • Sesi ${st.session_number || 1}</div>
+                <div class="muted">${escapeHtml(st.stand_code)} • ${escapeHtml(st.category)} • Sesi ${st.session_number || 1} • Urutan #${st.route_order || 1}</div>
                 <div class="muted" style="font-family:monospace; font-size:0.75rem;">${escapeHtml(urlPath)}</div>
                 ${st.members ? `<div class="muted">Anggota: ${escapeHtml(st.members)}</div>` : ""}
               </td>
@@ -435,7 +702,7 @@
               <td>
                 <div style="display:flex; gap:6px; flex-wrap:wrap;">
                   <button type="button" class="btn btn-secondary btn-sm" onclick="copyStandStaticUrl('${escapeHtml(urlPath)}', '${escapeHtml(st.stand_code)}')">Salin URL</button>
-                  ${currentUserRole === "admin" ? `<button type="button" class="btn btn-danger btn-sm" onclick="deleteGroup(${st.product_id}, '${escapeHtml(st.stand_code)}')">Hapus</button>` : ""}
+                  ${currentUserRole === "admin" ? `<button type="button" class="btn btn-secondary btn-sm" onclick="openEditGroupModal(${st.product_id})">Edit</button><button type="button" class="btn btn-danger btn-sm" onclick="deleteGroup(${st.product_id}, '${escapeHtml(st.stand_code)}')">Hapus</button>` : ""}
                 </div>
               </td>
             </tr>
@@ -513,14 +780,35 @@
     }
 
     function renderAdminStaffPage() {
-      const paged = paginateSlice(staffPager.list, staffPager.page, staffPager.pageSize);
+      const q = staffPager.query.trim().toLowerCase();
+      const roleFilter = staffPager.roleFilter || "all";
+      const filtered = staffPager.list.filter((st) => {
+        if (roleFilter !== "all" && st.role !== roleFilter) return false;
+        if (!q) return true;
+        return (
+          (st.nama || "").toLowerCase().includes(q) ||
+          (st.username || "").toLowerCase().includes(q) ||
+          (st.nip || "").toLowerCase().includes(q) ||
+          (st.assigned_class || "").toLowerCase().includes(q) ||
+          (st.role || "").toLowerCase().includes(q)
+        );
+      });
+      const paged = paginateSlice(filtered, staffPager.page, staffPager.pageSize);
       staffPager.page = paged.page;
       document.getElementById("admin-staff-tbody").innerHTML = paged.items.length
         ? paged.items
             .map((st) => {
-              const metaVal = st.role === "pj_kelas" ? (st.assigned_class || "-") : (st.nip || "-");
-              const pillCls = st.role === "admin" ? "warning" : st.role === "pj_kelas" ? "success" : "neutral";
-              const canDelete = currentUserRole === "admin" && (st.role === "dosen" || st.role === "pj_kelas");
+              let metaVal = st.nip || "-";
+              if (st.role === "pj_kelas") {
+                metaVal = `${st.assigned_class || "-"} (${st.group_count || 0} kelompok)`;
+              } else if (st.role === "owner") {
+                metaVal = `${st.group_count || 0} kelompok`;
+              }
+              const pillCls =
+                st.role === "admin" ? "warning" : st.role === "pj_kelas" ? "success" : "neutral";
+              const canManage =
+                currentUserRole === "admin" &&
+                (st.role === "dosen" || st.role === "pj_kelas" || st.role === "owner");
               return `
             <tr>
               <td><strong>${escapeHtml(st.nama)}</strong></td>
@@ -528,19 +816,33 @@
               <td>${escapeHtml(metaVal)}</td>
               <td><span class="pill ${pillCls}">${escapeHtml(st.role)}</span></td>
               <td>
-                ${canDelete ? `<button type="button" class="btn btn-danger btn-sm" onclick="deleteAccount(${st.id}, '@${escapeHtml(st.username)}')">Hapus</button>` : "-"}
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  ${canManage ? `<button type="button" class="btn btn-secondary btn-sm" onclick="openEditAccountModal(${st.id})">Edit</button><button type="button" class="btn btn-danger btn-sm" onclick="deleteAccount(${st.id}, '@${escapeHtml(st.username)}')">Hapus</button>` : "-"}
+                </div>
               </td>
             </tr>
           `;
             })
             .join("")
-        : `<tr><td colspan="5" class="muted">Belum ada akun staf/dosen/PJ Kelas.</td></tr>`;
+        : `<tr><td colspan="5" class="muted">Tidak ada akun yang cocok.</td></tr>`;
 
       renderPaginationBar("staff-pagination", paged, (nextPage) => {
         staffPager.page = nextPage;
         renderAdminStaffPage();
       });
     }
+
+    document.getElementById("filter-staff-role").addEventListener("change", (e) => {
+      staffPager.roleFilter = e.target.value;
+      staffPager.page = 1;
+      renderAdminStaffPage();
+    });
+
+    document.getElementById("search-staff").addEventListener("input", (e) => {
+      staffPager.query = e.target.value;
+      staffPager.page = 1;
+      renderAdminStaffPage();
+    });
 
     async function loadAdminStandsPage() {
       const qs = new URLSearchParams({
@@ -589,8 +891,28 @@
     bindAdminSearch("search-visitors", visitorsPager, loadAdminVisitorsPage);
     bindAdminSearch("search-reviews", reviewsPager, loadAdminReviewsPage);
 
+    let cachedNextOrders = {};
+
+    function syncAdminNextOrder() {
+      const catEl = document.getElementById("own-category");
+      const sesEl = document.getElementById("own-session");
+      const ordEl = document.getElementById("own-order");
+      if (!catEl || !sesEl || !ordEl) return;
+      const key = `${catEl.value}:${Number(sesEl.value || 1)}`;
+      ordEl.value = String(cachedNextOrders[key] || 1);
+    }
+
+    document.getElementById("own-category").addEventListener("change", syncAdminNextOrder);
+    document.getElementById("own-session").addEventListener("change", syncAdminNextOrder);
+
     async function loadAdminOverview() {
       const data = await apiFetch("/api/admin/overview");
+      cachedNextOrders = data.next_orders || {};
+      const ordEl = document.getElementById("own-order");
+      const prodEl = document.getElementById("own-product");
+      if (ordEl && document.activeElement !== ordEl && (!prodEl || !prodEl.value.trim())) {
+        syncAdminNextOrder();
+      }
       const s = data.summary || {};
       document.getElementById("kpi-stands").textContent = s.total_stands ?? 0;
       document.getElementById("kpi-visitors").textContent = s.total_visitors ?? 0;

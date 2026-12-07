@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dashboard Kelompok — ExpoQuest</title>
-  <link rel="stylesheet" href="/css/style.css?v=12" />
+  <link rel="stylesheet" href="/css/style.css?v=13" />
 </head>
 <body>
   <header class="topbar no-print">
@@ -30,7 +30,7 @@
         <div class="card-header">
           <div>
             <h2 class="card-title" id="group-form-title">Edit Profil Kelompok</h2>
-            <p class="card-subtitle">Perbarui judul presentasi, anggota, sesi, atau deskripsi kelompok Anda. Penambahan/penghapusan kelompok dikelola oleh PJ Kelas &amp; Admin.</p>
+            <p class="card-subtitle">Kelompok hanya dapat memperbarui <strong>judul presentasi</strong>, <strong>anggota kelompok</strong>, dan <strong>deskripsi singkat materi</strong>. Kelas, sesi, dan urutan tampil dikelola oleh PJ Kelas &amp; Admin.</p>
           </div>
         </div>
 
@@ -41,33 +41,29 @@
         <form id="form-owner-group">
           <div class="grid-2">
             <div class="form-group">
-              <label for="grp-category">Kelas</label>
-              <input id="grp-category" type="text" disabled value="Kelas A" />
+              <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #334155;">Kelas</div>
+              <div id="grp-category" style="font-size: 0.96rem; color: var(--text);">-</div>
             </div>
             <div class="form-group">
-              <label for="grp-session">Jadwal Sesi Streaming</label>
-              <select id="grp-session">
-                <option value="1">Sesi 1</option>
-                <option value="2">Sesi 2</option>
-                <option value="3">Sesi 3</option>
-              </select>
+              <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #334155;">Jadwal Sesi Streaming</div>
+              <div id="grp-session" style="font-size: 0.96rem; color: var(--text);">-</div>
             </div>
           </div>
 
           <div class="grid-2">
             <div class="form-group">
-              <label for="grp-code">Kode Kelompok</label>
-              <input id="grp-code" type="text" disabled placeholder="KLP-A01" />
+              <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #334155;">Kode Kelompok</div>
+              <div id="grp-code" style="font-size: 0.96rem; color: var(--text);">-</div>
             </div>
             <div class="form-group">
-              <label for="grp-order">Urutan Tampil</label>
-              <input id="grp-order" type="text" value="1" />
+              <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #334155;">Urutan Tampil</div>
+              <div id="grp-order" style="font-size: 0.96rem; color: var(--text);">-</div>
             </div>
           </div>
 
           <div class="form-group">
-            <label for="grp-name">Nama Kelompok / Judul Presentasi</label>
-            <input id="grp-name" type="text" required placeholder="Contoh: Kelompok 1 — Sistem Monitoring Belajar" />
+            <label for="grp-name">Judul Presentasi</label>
+            <input id="grp-name" type="text" required placeholder="Contoh: Sistem Monitoring Belajar Adaptif" />
           </div>
 
           <div class="form-group">
@@ -78,6 +74,16 @@
           <div class="form-group">
             <label for="grp-desc">Deskripsi Singkat Materi</label>
             <textarea id="grp-desc" placeholder="Ringkasan topik atau karya yang dipresentasikan..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:5px;">
+              <label for="grp-images-input" style="margin:0;">Gambar Presentasi / Karya (Maks. 3 Gambar)</label>
+              <span class="pill neutral" id="grp-images-count">0 / 3 gambar</span>
+            </div>
+            <input id="grp-images-input" type="file" accept="image/png,image/jpeg,image/webp" multiple />
+            <div class="muted" style="margin-top:4px;">Format PNG, JPG, atau WEBP. Klik gambar untuk memperbesar atau tombol × untuk menghapus.</div>
+            <div id="grp-images-preview" class="group-gallery"></div>
           </div>
 
           <button type="submit" class="btn btn-primary" id="btn-save-group" style="width: 100%;">
@@ -133,9 +139,6 @@
         <span class="pill neutral">Mode Anonim Aktif</span>
       </div>
       <div class="list-toolbar">
-        <select id="owner-group-filter" style="flex: 0 1 260px;" aria-label="Filter kelompok">
-          <option value="">Semua Kelompok Saya</option>
-        </select>
         <input type="search" id="owner-reviews-search" placeholder="Cari isi komentar..." aria-label="Cari masukan penilai" />
       </div>
       <div id="anonymous-reviews-list"></div>
@@ -143,12 +146,62 @@
     </section>
   </main>
 
-  <script src="/js/common.js?v=12"></script>
+  <script src="/js/common.js?v=13"></script>
   <script>
     let cachedOwnerData = null;
     let editingGroupId = null;
+    let currentGroupImages = [];
     let ownerReviewState = { page: 1, pageSize: 10, query: "", groupId: "" };
     let ownerSearchTimer = null;
+
+    function renderFormImagesPreview() {
+      const countEl = document.getElementById("grp-images-count");
+      const previewEl = document.getElementById("grp-images-preview");
+      const inputEl = document.getElementById("grp-images-input");
+      if (countEl) countEl.textContent = `${currentGroupImages.length} / 3 gambar`;
+      if (inputEl) inputEl.disabled = currentGroupImages.length >= 3;
+      if (!previewEl) return;
+      previewEl.innerHTML = currentGroupImages
+        .map(
+          (src, idx) => `
+          <div class="group-thumb-wrap">
+            <img src="${escapeHtml(src)}" class="group-thumb-img" alt="Gambar ${idx + 1}" onclick="openImageLightbox('${escapeHtml(src)}', 'Gambar Kelompok (${idx + 1}/${currentGroupImages.length})')" />
+            <button type="button" class="group-thumb-remove" aria-label="Hapus gambar ${idx + 1}" onclick="removeFormImage(${idx})">&times;</button>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function removeFormImage(idx) {
+      currentGroupImages.splice(idx, 1);
+      renderFormImagesPreview();
+    }
+
+    document.getElementById("grp-images-input").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = "";
+      if (!files.length) return;
+
+      const remaining = 3 - currentGroupImages.length;
+      if (remaining <= 0) {
+        showToast("Maksimal 3 gambar per kelompok.", "error");
+        return;
+      }
+      if (files.length > remaining) {
+        showToast(`Maksimal 3 gambar. Hanya ${remaining} gambar pertama yang ditambahkan.`, "info");
+      }
+      const toAdd = files.slice(0, remaining);
+      for (const file of toAdd) {
+        try {
+          const dataUrl = await compressImageFile(file, 1280, 0.86);
+          currentGroupImages.push(dataUrl);
+        } catch (err) {
+          showToast(err.message || "Gagal memproses gambar.", "error");
+        }
+      }
+      renderFormImagesPreview();
+    });
 
     function buildAbsoluteGroupUrl(g) {
       const path = g.review_url_path || `/r/${g.url_slug || g.stand_code}`;
@@ -175,13 +228,15 @@
       if (!g) return;
       editingGroupId = g.id;
       document.getElementById("group-form-title").textContent = `Edit Profil Kelompok (${g.stand_code})`;
-      document.getElementById("grp-category").value = g.category || "Kelas A";
-      document.getElementById("grp-session").value = String(g.session_number || 1);
-      document.getElementById("grp-code").value = g.stand_code || "";
-      document.getElementById("grp-order").value = String(g.route_order || 1);
+      document.getElementById("grp-category").textContent = g.category || "Kelas A";
+      document.getElementById("grp-session").textContent = `Sesi ${g.session_number || 1}`;
+      document.getElementById("grp-code").textContent = g.stand_code || "-";
+      document.getElementById("grp-order").textContent = `#${g.route_order || 1}`;
       document.getElementById("grp-name").value = g.product_name || "";
       document.getElementById("grp-members").value = g.members || "";
       document.getElementById("grp-desc").value = g.description || "";
+      currentGroupImages = Array.isArray(g.images) ? [...g.images].slice(0, 3) : [];
+      renderFormImagesPreview();
       if (scrollTop) {
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
@@ -196,15 +251,8 @@
     function filterReviewsByGroup(groupId) {
       ownerReviewState.groupId = String(groupId || "");
       ownerReviewState.page = 1;
-      document.getElementById("owner-group-filter").value = ownerReviewState.groupId;
       loadOwnerDashboard().catch((err) => showToast(err.message, "error"));
     }
-
-    document.getElementById("owner-group-filter").addEventListener("change", (e) => {
-      ownerReviewState.groupId = e.target.value;
-      ownerReviewState.page = 1;
-      loadOwnerDashboard().catch((err) => showToast(err.message, "error"));
-    });
 
     document.getElementById("owner-reviews-search").addEventListener("input", (e) => {
       ownerReviewState.query = e.target.value;
@@ -222,11 +270,10 @@
         return;
       }
       const payload = {
-        session_number: Number(document.getElementById("grp-session").value || 1),
-        route_order: Number(document.getElementById("grp-order").value || 1),
         product_name: document.getElementById("grp-name").value.trim(),
         members: document.getElementById("grp-members").value.trim(),
         description: document.getElementById("grp-desc").value.trim(),
+        images: currentGroupImages,
       };
       const btn = document.getElementById("btn-save-group");
       const orig = btn.textContent;
@@ -274,18 +321,7 @@
         populateEditForm(activeGrp, false);
       }
 
-      const filterSelect = document.getElementById("owner-group-filter");
       const currentVal = selected_group_id ? String(selected_group_id) : "";
-      filterSelect.innerHTML =
-        `<option value="">Semua Kelompok (${groups.length})</option>` +
-        groups
-          .map(
-            (g) =>
-              `<option value="${g.id}">${escapeHtml(g.stand_code)} — ${escapeHtml(g.product_name)} (${g.review_count})</option>`
-          )
-          .join("");
-      filterSelect.value = currentVal;
-
       const selectedGrp = groups.find((g) => String(g.id) === currentVal);
       document.getElementById("stats-scope-subtitle").textContent = selectedGrp
         ? `Statistik khusus ${selectedGrp.stand_code} — ${selectedGrp.product_name}`
@@ -302,7 +338,7 @@
                     <div>
                       <span class="pill">${escapeHtml(g.stand_code)}</span>
                       <span class="pill neutral">${escapeHtml(g.category)}</span>
-                      <span class="pill warning">Sesi ${g.session_number}</span>
+                      <span class="pill warning">Sesi ${g.session_number} • Urutan #${g.route_order || 1}</span>
                       <strong style="display:block; margin-top:6px; font-size:1rem;">${escapeHtml(g.product_name)}</strong>
                       ${g.members ? `<div class="muted">Anggota: ${escapeHtml(g.members)}</div>` : ""}
                       ${g.description ? `<div class="muted">${escapeHtml(g.description)}</div>` : ""}
@@ -312,6 +348,7 @@
                       <div class="muted">${g.review_count} penilai</div>
                     </div>
                   </div>
+                  ${renderGroupImagesGallery(g.images, g.product_name)}
                   <div class="url-box" style="margin-bottom:8px;">
                     <span class="url-code">${escapeHtml(fullUrl)}</span>
                     <button type="button" class="btn btn-primary btn-sm" onclick="copyGroupUrl('${escapeHtml(fullUrl)}', '${escapeHtml(g.stand_code)}')">

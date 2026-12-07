@@ -1168,3 +1168,83 @@ document.addEventListener("keydown", (e) => {
     document.querySelectorAll(".modal-backdrop.open").forEach((m) => m.classList.remove("open"));
   }
 });
+
+function compressImageFile(file, maxDim = 1280, quality = 0.86) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\/(png|jpeg|jpg|webp)$/i.test(file.type || "")) {
+      reject(new Error("Format gambar harus PNG, JPG, atau WEBP."));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("File bukan gambar yang valid."));
+      img.onload = () => {
+        let w = img.width || 1;
+        let h = img.height || 1;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) {
+            h = Math.max(1, Math.round((h * maxDim) / w));
+            w = maxDim;
+          } else {
+            w = Math.max(1, Math.round((w * maxDim) / h));
+            h = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+        const outType = file.type === "image/png" && w * h <= 600 * 600 ? "image/png" : "image/jpeg";
+        resolve(canvas.toDataURL(outType, quality));
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function openImageLightbox(src, title = "Pratinjau Gambar") {
+  if (!src) return;
+  let modal = document.getElementById("image-lightbox-modal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "image-lightbox-modal";
+    modal.className = "modal-backdrop";
+    modal.innerHTML = `
+      <div class="modal-card" style="max-width: 720px;">
+        <h3 id="lightbox-title" style="margin: 0 0 10px;">Pratinjau Gambar</h3>
+        <div style="margin-bottom: 12px;">
+          <img id="lightbox-img" class="lightbox-img" alt="Pratinjau Gambar" />
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('image-lightbox-modal').classList.remove('open')">Tutup</button>
+      </div>
+    `;
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) modal.classList.remove("open");
+    });
+    document.body.appendChild(modal);
+  }
+  document.getElementById("lightbox-title").textContent = title;
+  document.getElementById("lightbox-img").src = src;
+  modal.classList.add("open");
+}
+
+function renderGroupImagesGallery(images, title = "Gambar Presentasi") {
+  const list = Array.isArray(images) ? images.filter(Boolean).slice(0, 3) : [];
+  if (!list.length) return "";
+  return `
+    <div class="group-gallery">
+      ${list
+        .map(
+          (src, idx) => `
+        <div class="group-thumb-wrap">
+          <img src="${escapeHtml(src)}" class="group-thumb-img" alt="${escapeHtml(title)} #${idx + 1}" onclick="openImageLightbox('${escapeHtml(src)}', '${escapeHtml(title)} (${idx + 1}/${list.length})')" />
+        </div>
+      `
+        )
+        .join("")}
+    </div>
+  `;
+}

@@ -13,3 +13,5 @@ venv/
 # Runtime uploads
 uploads/avatars/*
 !uploads/avatars/.gitkeep
+uploads/groups/*
+!uploads/groups/.gitkeep

@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ExpoQuest — Presentasi Streaming</title>
-  <link rel="stylesheet" href="/css/style.css?v=12" />
+  <link rel="stylesheet" href="/css/style.css?v=13" />
 </head>
+
 <body>
   <header class="topbar">
     <div class="topbar-inner">
@@ -20,7 +22,14 @@
       <div class="user-pill">
         <span class="pill success" id="badge-counter">0 / 10 Lencana • 0 Poin</span>
         <button type="button" class="btn btn-primary btn-sm" id="btn-open-share">
-          <svg class="inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          <svg class="inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="18" cy="5" r="3" />
+            <circle cx="6" cy="12" r="3" />
+            <circle cx="18" cy="19" r="3" />
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+          </svg>
           Bagikan Kartu
         </button>
         <button type="button" class="btn btn-secondary btn-sm" onclick="logoutUser()">Keluar</button>
@@ -35,21 +44,26 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">Nilai Presentasi Kelompok</h2>
-            <p class="card-subtitle">Klik tautan unik kelompok dari chat streaming, tempel tautan/kode di bawah, atau pilih langsung dari daftar kelompok.</p>
+            <p class="card-subtitle">Klik tautan unik kelompok dari chat streaming, tempel tautan/kode di bawah, atau
+              pilih langsung dari daftar kelompok.</p>
           </div>
         </div>
 
         <form id="form-lookup" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;">
-          <input id="input-stand-code" type="text" placeholder="Tempel URL unik kelompok (contoh: /r/klp-a01-...) atau kode" style="flex: 1 1 200px;" required />
+          <input id="input-stand-code" type="text"
+            placeholder="Tempel URL unik kelompok (contoh: /r/klp-a01-...) atau kode" style="flex: 1 1 200px;"
+            required />
           <button type="submit" class="btn btn-primary" style="flex-shrink: 0;">Buka Kelompok</button>
         </form>
 
         <div id="stand-empty-hint" class="profile-kv">
-          <strong>Belum memilih kelompok?</strong> Buka tautan unik statis yang dibagikan PJ Kelas di ruang streaming, atau pilih kelompok dari daftar di bawah.
+          <strong>Belum memilih kelompok?</strong> Buka tautan unik statis yang dibagikan PJ Kelas di ruang streaming,
+          atau pilih kelompok dari daftar di bawah.
         </div>
 
         <div id="stand-review-box" class="hidden" style="border-top: 1px solid var(--border); padding-top: 16px;">
-          <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+          <div
+            style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
             <div>
               <span class="pill" id="stand-code-pill">KLP-A01</span>
               <span class="pill neutral" id="stand-cat-pill">Kelas A</span>
@@ -62,28 +76,31 @@
 
           <div class="profile-kv" id="stand-full-profile"></div>
 
-          <div id="already-reviewed-banner" class="hidden" style="background: var(--success-soft); border: 1px solid #6ee7b7; border-radius: 10px; padding: 12px;">
+          <div id="already-reviewed-banner" class="hidden"
+            style="background: var(--success-soft); border: 1px solid #6ee7b7; border-radius: 10px; padding: 12px;">
             <strong style="color: #047857;">Anda sudah menilai kelompok ini</strong>
             <div id="already-reviewed-detail" class="muted" style="margin-top: 4px; color: #065f46;"></div>
             <div id="already-reviewed-sentiment" style="margin-top: 6px;"></div>
             <div style="margin-top: 12px;">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-scan-next">Lihat Daftar Kelompok Lainnya</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-scan-next">Lihat Daftar Kelompok
+                Lainnya</button>
             </div>
           </div>
 
           <form id="form-submit-review">
             <div class="form-group">
               <label>Rating Presentasi (1 – 10 Bintang)</label>
-              <div class="star-rating-picker" id="star-rating-picker" role="radiogroup" aria-label="Rating bintang"></div>
+              <div class="star-rating-picker" id="star-rating-picker" role="radiogroup" aria-label="Rating bintang">
+              </div>
               <div class="star-rating-caption" id="star-rating-caption">Pilih 1 sampai 10 bintang</div>
             </div>
 
             <div class="form-group">
               <label for="review-comment">Ulasan Presentasi (Kritik &amp; Saran)</label>
-              <textarea id="review-comment" required minlength="3" placeholder="Tuliskan kelebihan penyampaian/materi kelompok ini serta saran perbaikannya (min. 12 kata untuk lencana Pengulas Kritis)..."></textarea>
+              <textarea id="review-comment" required minlength="3"
+                placeholder="Tuliskan kelebihan penyampaian/materi kelompok ini serta saran perbaikannya (min. 12 kata untuk lencana Pengulas Kritis)..."></textarea>
               <div class="word-meter">
                 <span>Tip: Tulis ulasan spesifik &amp; orisinal (tidak copy-paste) untuk lencana Kualitas.</span>
-                <span class="word-meter-badge" id="comment-word-badge">0 / 12 kata</span>
               </div>
             </div>
 
@@ -99,10 +116,18 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">Koleksi 10 Lencana Tantangan</h2>
-            <p class="card-subtitle">Kumpulkan lencana &amp; bagikan kartu pencapaianmu (terbuka min. 3 ulasan untuk Duta Streaming)!</p>
+            <p class="card-subtitle">Kumpulkan lencana &amp; bagikan kartu pencapaianmu (terbuka min. 3 ulasan untuk
+              Duta Streaming)!</p>
           </div>
           <button type="button" class="btn btn-secondary btn-sm" onclick="triggerShareModal()">
-            <svg class="inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            <svg class="inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="18" cy="5" r="3" />
+              <circle cx="6" cy="12" r="3" />
+              <circle cx="18" cy="19" r="3" />
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+            </svg>
             Bagikan
           </button>
         </div>
@@ -116,7 +141,8 @@
       <div class="card-header">
         <div>
           <h2 class="card-title">Daftar Kelompok Presentasi</h2>
-          <p class="card-subtitle">Tersedia sepanjang acara — kelompok yang sudah selesai presentasi tetap dapat dinilai via URL statisnya.</p>
+          <p class="card-subtitle">Tersedia sepanjang acara — kelompok yang sudah selesai presentasi tetap dapat dinilai
+            via URL statisnya.</p>
         </div>
         <span class="pill" id="visited-summary-pill">0 / 16 Kelompok</span>
       </div>
@@ -151,7 +177,8 @@
           <div id="rec-routes-list"></div>
         </div>
         <div>
-          <h4 style="margin: 0 0 8px; font-size: 0.92rem; color: var(--muted);">Rekomendasi Lencana &amp; Cara Mendapatkannya</h4>
+          <h4 style="margin: 0 0 8px; font-size: 0.92rem; color: var(--muted);">Rekomendasi Lencana &amp; Cara
+            Mendapatkannya</h4>
           <div id="rec-badges-list"></div>
         </div>
       </div>
@@ -165,18 +192,19 @@
       <div class="card-header">
         <div>
           <h2 class="card-title">Riwayat Penilaian &amp; Analisis Sentimen Saya</h2>
-          <p class="card-subtitle">Identitas Anda tetap anonim di dashboard Kelompok &amp; PJ Kelas.</p>
+          <p class="card-subtitle">Identitas Anda tetap anonim di dashboard Kelompok.</p>
         </div>
       </div>
       <div class="list-toolbar">
-        <input type="search" id="my-reviews-search" placeholder="Cari riwayat kelompok atau ulasan saya..." aria-label="Cari riwayat penilaian" />
+        <input type="search" id="my-reviews-search" placeholder="Cari riwayat kelompok atau ulasan saya..."
+          aria-label="Cari riwayat penilaian" />
       </div>
       <div id="my-reviews-list"></div>
       <div id="my-reviews-pagination"></div>
     </section>
   </main>
 
-  <script src="/js/common.js?v=12"></script>
+  <script src="/js/common.js?v=13"></script>
   <script>
     let currentStandCode = null;
     let currentScanPass = null;
@@ -286,13 +314,14 @@
         document.getElementById("stand-cat-pill").textContent = stand.category;
         document.getElementById("stand-session-pill").textContent = `Sesi ${stand.session_number || 1}`;
         document.getElementById("stand-product-name").textContent = stand.product_name;
-        document.getElementById("stand-meta").textContent = `Akun: ${stand.owner_name} • ${stand.category} • Sesi ${stand.session_number || 1}`;
+        document.getElementById("stand-meta").textContent = `${stand.owner_name} • ${stand.category} • Sesi ${stand.session_number || 1}`;
 
         document.getElementById("stand-full-profile").innerHTML = `
           <div><strong>Deskripsi:</strong> ${escapeHtml(stand.description)}</div>
           ${stand.members ? `<div style="margin-top:4px;"><strong>Anggota Kelompok:</strong> ${escapeHtml(stand.members)}</div>` : ""}
           ${stand.features ? `<div style="margin-top:4px;"><strong>Poin / Fitur:</strong> ${escapeHtml(stand.features)}</div>` : ""}
           ${stand.target_users ? `<div style="margin-top:4px;"><strong>Sasaran:</strong> ${escapeHtml(stand.target_users)}</div>` : ""}
+          ${renderGroupImagesGallery(stand.images, stand.product_name)}
         `;
 
         const alreadyBox = document.getElementById("already-reviewed-banner");
@@ -379,7 +408,7 @@
       });
       root.innerHTML = filtered.length
         ? filtered
-            .map((g) => `
+          .map((g) => `
               <div class="group-card-item ${g.already_reviewed ? "reviewed" : ""}">
                 <div>
                   <div style="display:flex; justify-content:space-between; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
@@ -389,14 +418,14 @@
                     </span>
                   </div>
                   <strong style="display:block; font-size:0.95rem;">${escapeHtml(g.product_name)}</strong>
-                  <div class="muted">${escapeHtml(g.stand_code)}${g.members ? ` • ${escapeHtml(g.members).slice(0, 48)}` : ""}</div>
+                  <div class="muted">${escapeHtml(g.stand_code)}${g.owner_name ? ` • ${escapeHtml(g.owner_name)}` : ""}${g.images && g.images.length ? ` • ${g.images.length} gambar` : ""}${g.members ? ` • ${escapeHtml(g.members).slice(0, 48)}` : ""}</div>
                 </div>
                 <button type="button" class="btn ${g.already_reviewed ? "btn-secondary" : "btn-primary"} btn-sm" onclick="selectStandFromRoute('${escapeHtml(g.url_slug || g.stand_code)}')">
                   ${g.already_reviewed ? "Lihat Ulasan Saya" : "Nilai Presentasi"}
                 </button>
               </div>
             `)
-            .join("")
+          .join("")
         : `<p class="muted">Belum ada kelompok pada filter kelas/sesi ini.</p>`;
     }
 
@@ -434,8 +463,8 @@
 
       const termsHtml = (local.local_query_terms || []).length
         ? `<div class="term-chips"><span class="muted" style="align-self:center;">Minat Kata Kunci Anda:</span>` +
-          local.local_query_terms.slice(0, 8).map((t) => `<span class="term-chip">${escapeHtml(t.term)}</span>`).join("") +
-          `</div>`
+        local.local_query_terms.slice(0, 8).map((t) => `<span class="term-chip">${escapeHtml(t.term)}</span>`).join("") +
+        `</div>`
         : "";
 
       card.innerHTML = `
@@ -472,20 +501,20 @@
         const base = local.rankings || [];
         const filtered = q
           ? base.filter(
-              (item) =>
-                String(item.product_name || "").toLowerCase().includes(q) ||
-                String(item.stand_code || "").toLowerCase().includes(q) ||
-                String(item.category || "").toLowerCase().includes(q)
-            )
+            (item) =>
+              String(item.product_name || "").toLowerCase().includes(q) ||
+              String(item.stand_code || "").toLowerCase().includes(q) ||
+              String(item.category || "").toLowerCase().includes(q)
+          )
           : base;
         const paged = paginateSlice(filtered, localRankState.page, localRankState.pageSize);
         localRankState.page = paged.page;
 
         document.getElementById("local-ranking-tbody").innerHTML = paged.items.length
           ? paged.items
-              .map((item) => {
-                const rankClass = item.rank_pos <= 3 ? `rank-num rank-${item.rank_pos}` : "rank-num";
-                return `
+            .map((item) => {
+              const rankClass = item.rank_pos <= 3 ? `rank-num rank-${item.rank_pos}` : "rank-num";
+              return `
                   <tr>
                     <td><span class="${rankClass}">${item.rank_pos}</span></td>
                     <td>
@@ -497,8 +526,8 @@
                     <td>${Number(item.avg_rating).toFixed(2)} / 10</td>
                   </tr>
                 `;
-              })
-              .join("")
+            })
+            .join("")
           : `<tr><td colspan="5" class="muted">Tidak ada kelompok yang cocok dengan pencarian.</td></tr>`;
 
         renderPaginationBar("local-ranking-pagination", paged, (nextPage) => {
@@ -528,7 +557,7 @@
           if (shareModal) shareModal.classList.remove("open");
           showBadgeCelebrationModal(res.newly_unlocked, triggerShareModal);
         }
-      } catch (_) {}
+      } catch (_) { }
     }
 
     function triggerShareModal() {
@@ -571,8 +600,8 @@
       document.getElementById("rec-time-context").textContent = rec.time_context || "";
       document.getElementById("rec-routes-list").innerHTML = (rec.recommended_route || []).length
         ? rec.recommended_route
-            .map(
-              (s) => `
+          .map(
+            (s) => `
               <div class="route-step">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                   <strong>${escapeHtml(s.product_name)} (${escapeHtml(s.stand_code)})</strong>
@@ -584,14 +613,14 @@
                 </button>
               </div>
             `
-            )
-            .join("")
+          )
+          .join("")
         : `<p class="muted">Semua kelompok telah Anda nilai!</p>`;
 
       document.getElementById("rec-badges-list").innerHTML = (rec.recommended_badges || []).length
         ? rec.recommended_badges
-            .map(
-              (b) => `
+          .map(
+            (b) => `
               <div class="route-step">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                   <strong style="display:inline-flex; align-items:center; gap:6px;">${badgeIconSvg(b, 24)} ${escapeHtml(b.name)} (+${b.points} pts)</strong>
@@ -600,8 +629,8 @@
                 <div class="muted" style="margin-top:4px;">Cara dapat: ${escapeHtml(b.how_to)}</div>
               </div>
             `
-            )
-            .join("")
+          )
+          .join("")
         : `<p class="muted">Selamat! Semua 10 lencana sudah berhasil Anda kumpulkan.</p>`;
 
       renderBadgeGrid("badges-grid", badges, true);
@@ -615,19 +644,19 @@
       const q = myReviewsState.query.trim().toLowerCase();
       const filtered = q
         ? allReviews.filter(
-            (r) =>
-              String(r.product_name || "").toLowerCase().includes(q) ||
-              String(r.stand_code || "").toLowerCase().includes(q) ||
-              String(r.comment || "").toLowerCase().includes(q)
-          )
+          (r) =>
+            String(r.product_name || "").toLowerCase().includes(q) ||
+            String(r.stand_code || "").toLowerCase().includes(q) ||
+            String(r.comment || "").toLowerCase().includes(q)
+        )
         : allReviews;
       const paged = paginateSlice(filtered, myReviewsState.page, myReviewsState.pageSize);
       myReviewsState.page = paged.page;
 
       reviewsEl.innerHTML = paged.items.length
         ? paged.items
-            .map(
-              (r) => `
+          .map(
+            (r) => `
             <div class="review-item">
               <div class="review-meta">
                 <strong>${escapeHtml(r.product_name)} (${escapeHtml(r.stand_code)} • ${escapeHtml(r.category)} • Sesi ${r.session_number || 1})</strong>
@@ -638,8 +667,8 @@
               <div class="muted" style="margin-top:4px;">${escapeHtml(formatDateTime(r.reviewed_at))}</div>
             </div>
           `
-            )
-            .join("")
+          )
+          .join("")
         : `<p class="muted">${q ? "Tidak ada riwayat penilaian yang cocok dengan pencarian." : "Belum ada penilaian. Pilih kelompok atau buka URL unik untuk mulai menilai!"}</p>`;
 
       renderPaginationBar("my-reviews-pagination", paged, (nextPage) => {
@@ -671,7 +700,7 @@
           if (pending && pending.code) {
             scannedCode = pending.code;
           }
-        } catch (_) {}
+        } catch (_) { }
       }
       if (scannedCode) {
         await lookupStand(scannedCode);
@@ -679,4 +708,5 @@
     })();
   </script>
 </body>
+
 </html>
