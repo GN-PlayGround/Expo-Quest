@@ -17,7 +17,7 @@
         </div>
       </div>
       <div class="user-pill">
-        <span class="pill" id="stand-code-badge">0 Kelompok</span>
+        <span class="pill" id="stand-code-badge">-</span>
         <button type="button" class="btn btn-secondary btn-sm" onclick="logoutUser('/owner/login')">Keluar</button>
       </div>
     </div>
@@ -25,13 +25,19 @@
 
   <main class="container">
     <div class="grid-2">
-      <!-- Edit Profil Kelompok -->
+      <!-- Profil Kelompok (Edit Langsung) -->
       <section class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title" id="group-form-title">Edit Profil Kelompok</h2>
-            <p class="card-subtitle">Kelompok hanya dapat memperbarui <strong>judul presentasi</strong>, <strong>anggota kelompok</strong>, dan <strong>deskripsi singkat materi</strong>. Kelas, sesi, dan urutan tampil dikelola oleh PJ Kelas &amp; Admin.</p>
+            <h2 class="card-title" id="group-form-title">Profil Kelompok</h2>
+            <p class="card-subtitle">Lengkapi <strong>judul presentasi</strong>, <strong>anggota kelompok</strong>, <strong>deskripsi singkat materi</strong>, dan <strong>3 gambar presentasi</strong> agar tautan penilaian dapat dibuka oleh PJ Kelas.</p>
           </div>
+          <span class="pill neutral hidden" id="owner-profile-status-pill">-</span>
+        </div>
+
+        <div class="form-group hidden" id="owner-group-switcher-wrap">
+          <label for="owner-group-switcher">Pilih Kelompok</label>
+          <select id="owner-group-switcher"></select>
         </div>
 
         <div id="no-group-hint" class="profile-kv hidden">
@@ -45,21 +51,23 @@
               <div id="grp-category" style="font-size: 0.96rem; color: var(--text);">-</div>
             </div>
             <div class="form-group">
-              <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #334155;">Jadwal Sesi Streaming</div>
-              <div id="grp-session" style="font-size: 0.96rem; color: var(--text);">-</div>
+              <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #334155;">Nama Kelompok</div>
+              <div id="grp-code" style="font-size: 0.96rem; color: var(--text);">-</div>
             </div>
           </div>
 
+          <!--
           <div class="grid-2">
             <div class="form-group">
-              <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #334155;">Kode Kelompok</div>
-              <div id="grp-code" style="font-size: 0.96rem; color: var(--text);">-</div>
+              <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #334155;">Jadwal Sesi Streaming</div>
+              <div id="grp-session" style="font-size: 0.96rem; color: var(--text);">-</div>
             </div>
             <div class="form-group">
               <div style="font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: #334155;">Urutan Tampil</div>
               <div id="grp-order" style="font-size: 0.96rem; color: var(--text);">-</div>
             </div>
           </div>
+          -->
 
           <div class="form-group">
             <label for="grp-name">Judul Presentasi</label>
@@ -68,23 +76,25 @@
 
           <div class="form-group">
             <label for="grp-members">Anggota Kelompok</label>
-            <input id="grp-members" type="text" placeholder="Contoh: Andi, Budi, Citra, ..." />
+            <input id="grp-members" type="text" required placeholder="Contoh: Andi, Budi, Citra, ..." />
           </div>
 
           <div class="form-group">
             <label for="grp-desc">Deskripsi Singkat Materi</label>
-            <textarea id="grp-desc" placeholder="Ringkasan topik atau karya yang dipresentasikan..."></textarea>
+            <textarea id="grp-desc" required placeholder="Ringkasan topik atau karya yang dipresentasikan..."></textarea>
           </div>
 
           <div class="form-group">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:5px;">
-              <label for="grp-images-input" style="margin:0;">Gambar Presentasi / Karya (Maks. 3 Gambar)</label>
+              <label for="grp-images-input" style="margin:0;">Gambar Presentasi / Karya (Wajib 3 Gambar)</label>
               <span class="pill neutral" id="grp-images-count">0 / 3 gambar</span>
             </div>
             <input id="grp-images-input" type="file" accept="image/png,image/jpeg,image/webp" multiple />
             <div class="muted" style="margin-top:4px;">Format PNG, JPG, atau WEBP. Klik gambar untuk memperbesar atau tombol × untuk menghapus.</div>
             <div id="grp-images-preview" class="group-gallery"></div>
           </div>
+
+          <div id="owner-completeness-banner" class="profile-kv hidden" style="margin-bottom: 12px;"></div>
 
           <button type="submit" class="btn btn-primary" id="btn-save-group" style="width: 100%;">
             Simpan Perubahan Profil
@@ -116,18 +126,6 @@
         <div id="rating-distribution"></div>
       </section>
     </div>
-
-    <!-- Daftar Kelompok & URL Unik Statis -->
-    <section class="card">
-      <div class="card-header">
-        <div>
-          <h2 class="card-title">Profil &amp; Tautan Unik Statis Kelompok</h2>
-          <p class="card-subtitle">Salin URL unik kelompok Anda untuk dibagikan di chat streaming (tetap aktif meski presentasi selesai).</p>
-        </div>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="copyAllGroupUrls()">Salin URL</button>
-      </div>
-      <div id="owner-groups-list"></div>
-    </section>
 
     <!-- Ulasan Anonim + Sentimen -->
     <section class="card">
@@ -203,56 +201,81 @@
       renderFormImagesPreview();
     });
 
-    function buildAbsoluteGroupUrl(g) {
-      const path = g.review_url_path || `/r/${g.url_slug || g.stand_code}`;
-      return `${window.location.origin}${path}`;
+    function copyOwnerGroupUrl(url) {
+      copyTextToClipboard(url, "URL penilaian kelompok berhasil disalin!");
     }
 
-    function copyGroupUrl(url, label) {
-      copyTextToClipboard(url, `URL ${label} disalin! Siap dibagikan ke chat streaming.`);
-    }
-
-    function copyAllGroupUrls() {
-      const groups = (cachedOwnerData && cachedOwnerData.groups) || [];
-      if (!groups.length) {
-        showToast("Belum ada kelompok untuk disalin.", "info");
-        return;
-      }
-      const lines = groups.map(
-        (g) => `${g.stand_code} — ${g.product_name} (${g.category}, Sesi ${g.session_number}): ${buildAbsoluteGroupUrl(g)}`
-      );
-      copyTextToClipboard(lines.join("\n"), `${groups.length} URL kelompok berhasil disalin!`);
-    }
-
-    function populateEditForm(g, scrollTop = false) {
+    function populateEditForm(g) {
       if (!g) return;
       editingGroupId = g.id;
-      document.getElementById("group-form-title").textContent = `Edit Profil Kelompok (${g.stand_code})`;
+      const ownerNama = (cachedOwnerData && cachedOwnerData.owner && cachedOwnerData.owner.nama) || "Kelompok";
+      document.getElementById("group-form-title").textContent = `Profil ${ownerNama}`;
       document.getElementById("grp-category").textContent = g.category || "Kelas A";
-      document.getElementById("grp-session").textContent = `Sesi ${g.session_number || 1}`;
-      document.getElementById("grp-code").textContent = g.stand_code || "-";
-      document.getElementById("grp-order").textContent = `#${g.route_order || 1}`;
+      // document.getElementById("grp-session").textContent = `Sesi ${g.session_number || 1}`;
+      document.getElementById("grp-code").textContent = ownerNama;
+      // document.getElementById("grp-order").textContent = `#${g.route_order || 1}`;
       document.getElementById("grp-name").value = g.product_name || "";
       document.getElementById("grp-members").value = g.members || "";
       document.getElementById("grp-desc").value = g.description || "";
       currentGroupImages = Array.isArray(g.images) ? [...g.images].slice(0, 3) : [];
       renderFormImagesPreview();
-      if (scrollTop) {
-        window.scrollTo({ top: 0, behavior: "smooth" });
+
+      const pillEl = document.getElementById("owner-profile-status-pill");
+      if (pillEl) {
+        if (!g.is_profile_complete) {
+          pillEl.className = "pill danger";
+          pillEl.textContent = "Belum Lengkap";
+        } else if (g.url_unlocked) {
+          pillEl.className = "pill success";
+          pillEl.textContent = "Lengkap • Akses Link Terbuka";
+        } else {
+          pillEl.className = "pill warning";
+          pillEl.textContent = "Lengkap • Link Terkunci";
+        }
+      }
+
+      const bannerEl = document.getElementById("owner-completeness-banner");
+      if (bannerEl) {
+        bannerEl.classList.remove("hidden");
+        if (g.is_profile_complete && g.url_unlocked && g.review_url_path) {
+          const fullUrl = `${window.location.origin}${g.review_url_path}`;
+          bannerEl.style.borderColor = "#6ee7b7";
+          bannerEl.style.background = "var(--success-soft)";
+          bannerEl.style.color = "#065f46";
+          bannerEl.innerHTML = `
+            <div><strong>Profil Lengkap &amp; Akses Link Dibuka:</strong> PJ Kelas telah membuka akses tautan penilaian untuk kelompok Anda.</div>
+            <div class="url-box" style="margin-top:8px; background:#ffffff;">
+              <span class="url-code">${escapeHtml(fullUrl)}</span>
+              <button type="button" class="btn btn-primary btn-sm" onclick="copyOwnerGroupUrl('${escapeHtml(fullUrl)}')">
+                ${uiIcon("copy", 14)} Salin URL
+              </button>
+            </div>
+          `;
+        } else if (g.is_profile_complete) {
+          bannerEl.style.borderColor = "#fcd34d";
+          bannerEl.style.background = "#fffbeb";
+          bannerEl.style.color = "#92400e";
+          bannerEl.innerHTML = "<strong>Profil Lengkap — Link Masih Terkunci:</strong> Seluruh keperluan telah terisi. Menunggu PJ Kelas membuka akses link untuk kelompok Anda.";
+        } else {
+          bannerEl.style.borderColor = "#fcd34d";
+          bannerEl.style.background = "#fffbeb";
+          bannerEl.style.color = "#92400e";
+          bannerEl.innerHTML = `<strong>Profil Belum Lengkap:</strong> Lengkapi ${escapeHtml((g.missing_fields || []).join(", "))} lalu simpan agar PJ Kelas dapat membuka akses URL kelompok Anda.`;
+        }
       }
     }
 
-    function startEditGroup(groupId) {
+    document.getElementById("owner-group-switcher").addEventListener("change", (e) => {
+      const nextId = Number(e.target.value || 0);
       const groups = (cachedOwnerData && cachedOwnerData.groups) || [];
-      const g = groups.find((item) => item.id === groupId);
-      populateEditForm(g, true);
-    }
-
-    function filterReviewsByGroup(groupId) {
-      ownerReviewState.groupId = String(groupId || "");
-      ownerReviewState.page = 1;
-      loadOwnerDashboard().catch((err) => showToast(err.message, "error"));
-    }
+      const target = groups.find((g) => g.id === nextId);
+      if (target) {
+        editingGroupId = target.id;
+        ownerReviewState.groupId = String(target.id);
+        ownerReviewState.page = 1;
+        loadOwnerDashboard().catch((err) => showToast(err.message, "error"));
+      }
+    });
 
     document.getElementById("owner-reviews-search").addEventListener("input", (e) => {
       ownerReviewState.query = e.target.value;
@@ -275,6 +298,14 @@
         description: document.getElementById("grp-desc").value.trim(),
         images: currentGroupImages,
       };
+      if (!payload.product_name || !payload.members || !payload.description) {
+        showToast("Judul presentasi, anggota kelompok, dan deskripsi singkat wajib diisi.", "error");
+        return;
+      }
+      if (currentGroupImages.length !== 3) {
+        showToast(`Wajib mengunggah tepat 3 gambar presentasi (saat ini ${currentGroupImages.length}/3).`, "error");
+        return;
+      }
       const btn = document.getElementById("btn-save-group");
       const orig = btn.textContent;
       btn.disabled = true;
@@ -306,64 +337,41 @@
       const { owner, groups, selected_group_id, stats, reviews, reviews_pagination } = data;
 
       document.getElementById("owner-identity").textContent = `${owner.nama} (@${owner.username})`;
-      document.getElementById("stand-code-badge").textContent = `${groups.length} Kelompok`;
 
       const formEl = document.getElementById("form-owner-group");
       const hintEl = document.getElementById("no-group-hint");
+      const switcherWrap = document.getElementById("owner-group-switcher-wrap");
+      const switcherEl = document.getElementById("owner-group-switcher");
+      const badgeEl = document.getElementById("stand-code-badge");
+
       if (!groups.length) {
         formEl.classList.add("hidden");
         hintEl.classList.remove("hidden");
+        switcherWrap.classList.add("hidden");
+        badgeEl.textContent = "Belum Ada Kelompok";
         editingGroupId = null;
       } else {
         formEl.classList.remove("hidden");
         hintEl.classList.add("hidden");
         const activeGrp = groups.find((g) => g.id === editingGroupId) || groups[0];
-        populateEditForm(activeGrp, false);
+        badgeEl.textContent = owner.nama || "-";
+        if (groups.length > 1) {
+          switcherWrap.classList.remove("hidden");
+          switcherEl.innerHTML = groups
+            .map((g) => `<option value="${g.id}">${escapeHtml(g.product_name || owner.nama || "Belum diisi")}</option>`)
+            .join("");
+          switcherEl.value = String(activeGrp.id);
+        } else {
+          switcherWrap.classList.add("hidden");
+        }
+        populateEditForm(activeGrp);
       }
 
       const currentVal = selected_group_id ? String(selected_group_id) : "";
-      const selectedGrp = groups.find((g) => String(g.id) === currentVal);
+      const selectedGrp = groups.find((g) => String(g.id) === currentVal) || groups[0];
       document.getElementById("stats-scope-subtitle").textContent = selectedGrp
-        ? `Statistik khusus ${selectedGrp.stand_code} — ${selectedGrp.product_name}`
+        ? `Statistik penilaian untuk ${owner.nama}${selectedGrp.product_name ? ` — ${selectedGrp.product_name}` : ""}.`
         : `Ringkasan penilaian untuk kelompok Anda.`;
-
-      const groupsRoot = document.getElementById("owner-groups-list");
-      groupsRoot.innerHTML = groups.length
-        ? groups
-            .map((g) => {
-              const fullUrl = buildAbsoluteGroupUrl(g);
-              return `
-                <div class="route-step" style="margin-bottom: 12px;">
-                  <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
-                    <div>
-                      <span class="pill">${escapeHtml(g.stand_code)}</span>
-                      <span class="pill neutral">${escapeHtml(g.category)}</span>
-                      <span class="pill warning">Sesi ${g.session_number} • Urutan #${g.route_order || 1}</span>
-                      <strong style="display:block; margin-top:6px; font-size:1rem;">${escapeHtml(g.product_name)}</strong>
-                      ${g.members ? `<div class="muted">Anggota: ${escapeHtml(g.members)}</div>` : ""}
-                      ${g.description ? `<div class="muted">${escapeHtml(g.description)}</div>` : ""}
-                    </div>
-                    <div style="text-align:right;">
-                      <div>${renderStarsText(g.avg_rating)}</div>
-                      <div class="muted">${g.review_count} penilai</div>
-                    </div>
-                  </div>
-                  ${renderGroupImagesGallery(g.images, g.product_name)}
-                  <div class="url-box" style="margin-bottom:8px;">
-                    <span class="url-code">${escapeHtml(fullUrl)}</span>
-                    <button type="button" class="btn btn-primary btn-sm" onclick="copyGroupUrl('${escapeHtml(fullUrl)}', '${escapeHtml(g.stand_code)}')">
-                      ${uiIcon("copy", 14)} Salin URL
-                    </button>
-                  </div>
-                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="filterReviewsByGroup(${g.id})">Lihat Ulasan (${g.review_count})</button>
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="startEditGroup(${g.id})">Edit Profil</button>
-                  </div>
-                </div>
-              `;
-            })
-            .join("")
-        : `<p class="muted">Belum ada kelompok terdaftar pada akun ini. Hubungi PJ Kelas Anda.</p>`;
 
       document.getElementById("stat-avg-rating").textContent = `${Number(stats.avg_rating).toFixed(2)} / 10`;
       document.getElementById("stat-review-count").textContent = stats.review_count;
@@ -401,7 +409,7 @@
               <div class="review-meta">
                 <div>
                   <strong>Penilai Anonim #${Math.max(1, displayNum)}</strong>
-                  <span class="pill neutral" style="font-size:0.72rem; padding:1px 8px; margin-left:6px;">${escapeHtml(r.stand_code)} • ${escapeHtml(r.product_name)}</span>
+                  <span class="pill neutral" style="font-size:0.72rem; padding:1px 8px; margin-left:6px;">${escapeHtml(r.product_name || owner.nama)}</span>
                 </div>
                 <div>${renderStarsText(r.rating)}</div>
               </div>

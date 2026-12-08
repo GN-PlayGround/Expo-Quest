@@ -190,6 +190,7 @@ class StandDocument:
     ratings: list[int]
     session_number: int = 1
     url_slug: str = ""
+    owner_name: str = ""
     pos_count: int = 0
     neg_count: int = 0
     pos_keywords_top: list[str] | None = None
@@ -356,7 +357,7 @@ def compute_bayesian_rating(
 ) -> float:
     """Compute Bayesian-smoothed average rating (1-10 scale) to prevent cold-start bias."""
     if not ratings:
-        return global_mean
+        return 0.0
     return (confidence_c * global_mean + sum(ratings)) / (confidence_c + len(ratings))
 
 
@@ -426,6 +427,7 @@ def compute_local_ranking(
             {
                 "product_id": pid,
                 "stand_code": d.stand_code,
+                "owner_name": d.owner_name,
                 "product_name": d.product_name,
                 "category": d.category,
                 "session_number": d.session_number,
@@ -460,6 +462,7 @@ def _rank_subset(items: list[dict[str, Any]], category_filter: str | None = None
     ]
     subset.sort(
         key=lambda item: (
+            -(1 if item["review_count"] > 0 else 0),
             -item["global_score"],
             -item["bm25f_score"],
             -item["review_count"],
@@ -511,36 +514,53 @@ def compute_global_ranking(
     ranked_items: list[dict[str, Any]] = []
     for d in docs:
         pid = d.product_id
-        bm25f_norm = (bm25f_raw[pid] / max_bm25f) if max_bm25f > 0 else 0.0
-        tfidf_info_norm = comment_info.get(pid, 0.0)
-        sentiment_ratio = (d.pos_count + 1.0) / (d.pos_count + d.neg_count + 2.0)
-        sentiment_info_norm = 0.55 * tfidf_info_norm + 0.45 * sentiment_ratio
+        has_reviews = d.visit_count > 0
 
-        raw_avg_rating = (sum(d.ratings) / len(d.ratings)) if d.ratings else 0.0
-        bayes_rating = compute_bayesian_rating(d.ratings, global_mean_rating, confidence_c=3.0)
-        bayes_rating_norm = max(0.0, min(1.0, (bayes_rating - 1.0) / 9.0))
+        if not has_reviews:
+            bm25f_norm = 0.0
+            sentiment_info_norm = 0.0
+            raw_avg_rating = 0.0
+            bayes_rating = 0.0
+            bayes_rating_norm = 0.0
+            visit_norm = 0.0
+            personal_bm25_norm = 0.0
+            bm25f_score_val = 0.0
+            final_score = 0.0
+            field_contrib = {fname: 0.0 for fname in DEFAULT_FIELD_CONFIG}
+        else:
+            bm25f_norm = (bm25f_raw[pid] / max_bm25f) if max_bm25f > 0 else 0.0
+            tfidf_info_norm = comment_info.get(pid, 0.0)
+            sentiment_ratio = (d.pos_count + 1.0) / (d.pos_count + d.neg_count + 2.0)
+            sentiment_info_norm = 0.55 * tfidf_info_norm + 0.45 * sentiment_ratio
 
-        visit_norm = (
-            math.log1p(d.visit_count) / math.log1p(max_visits)
-            if max_visits > 0
-            else 0.0
-        )
+            raw_avg_rating = sum(d.ratings) / len(d.ratings)
+            bayes_rating = compute_bayesian_rating(d.ratings, global_mean_rating, confidence_c=3.0)
+            bayes_rating_norm = max(0.0, min(1.0, (bayes_rating - 1.0) / 9.0))
 
-        p_scores = personal_accum.get(pid, [])
-        personal_bm25_norm = (sum(p_scores) / len(p_scores)) if p_scores else bm25f_norm
+            visit_norm = (
+                math.log1p(d.visit_count) / math.log1p(max_visits)
+                if max_visits > 0
+                else 0.0
+            )
 
-        final_score = 100.0 * (
-            0.35 * bm25f_norm
-            + 0.15 * sentiment_info_norm
-            + 0.25 * bayes_rating_norm
-            + 0.15 * visit_norm
-            + 0.10 * personal_bm25_norm
-        )
+            p_scores = personal_accum.get(pid, [])
+            personal_bm25_norm = (sum(p_scores) / len(p_scores)) if p_scores else bm25f_norm
+            bm25f_score_val = bm25f_raw[pid]
+
+            final_score = 100.0 * (
+                0.35 * bm25f_norm
+                + 0.15 * sentiment_info_norm
+                + 0.25 * bayes_rating_norm
+                + 0.15 * visit_norm
+                + 0.10 * personal_bm25_norm
+            )
+            field_contrib = field_contribs[pid]
 
         ranked_items.append(
             {
                 "product_id": pid,
                 "stand_code": d.stand_code,
+                "owner_name": d.owner_name,
                 "product_name": d.product_name,
                 "category": d.category,
                 "session_number": d.session_number,
@@ -553,7 +573,7 @@ def compute_global_ranking(
                 "neg_count": d.neg_count,
                 "pos_keywords_top": (d.pos_keywords_top or [])[:5],
                 "neg_keywords_top": (d.neg_keywords_top or [])[:5],
-                "bm25f_score": round(bm25f_raw[pid], 4),
+                "bm25f_score": round(bm25f_score_val, 4),
                 "personal_bm25_score": round(personal_bm25_norm * 100, 1),
                 "global_score": round(final_score, 2),
                 "breakdown": {
@@ -562,7 +582,7 @@ def compute_global_ranking(
                     "bayesian_rating_norm": round(bayes_rating_norm * 100, 1),
                     "visit_norm": round(visit_norm * 100, 1),
                     "personal_bm25_norm": round(personal_bm25_norm * 100, 1),
-                    "bm25f_field_contributions": field_contribs[pid],
+                    "bm25f_field_contributions": field_contrib,
                 },
             }
         )

@@ -194,6 +194,7 @@ def _migrate_existing_schema(conn: Connection[dict[str, Any]]) -> None:
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS user_limit TEXT NOT NULL DEFAULT ''")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS target_users TEXT NOT NULL DEFAULT ''")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS images_json TEXT NOT NULL DEFAULT '[]'")
+    conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS url_unlocked BOOLEAN NOT NULL DEFAULT FALSE")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS zone TEXT NOT NULL DEFAULT 'Sesi 1'")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS route_order INTEGER NOT NULL DEFAULT 1")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS session_number INTEGER NOT NULL DEFAULT 1")
@@ -361,6 +362,7 @@ def init_db() -> None:
             user_limit TEXT NOT NULL DEFAULT '',
             target_users TEXT NOT NULL DEFAULT '',
             images_json TEXT NOT NULL DEFAULT '[]',
+            url_unlocked BOOLEAN NOT NULL DEFAULT FALSE,
             zone TEXT NOT NULL DEFAULT 'Sesi 1',
             route_order INTEGER NOT NULL DEFAULT 1,
             badge_name TEXT NOT NULL,
@@ -557,10 +559,11 @@ def load_stand_documents(
 ) -> tuple[list[StandDocument], dict[int, list[dict[str, Any]]]]:
     products = conn.execute(
         """
-        SELECT id, stand_code, url_slug, product_name, category, session_number,
-               description, features, badge_icon
-        FROM products
-        ORDER BY session_number ASC, route_order ASC, id ASC
+        SELECT p.id, p.stand_code, p.url_slug, p.product_name, p.category, p.session_number,
+               p.description, p.features, p.badge_icon, u.nama AS owner_name
+        FROM products p
+        JOIN users u ON u.id = p.owner_id
+        ORDER BY p.session_number ASC, p.route_order ASC, p.id ASC
         """
     ).fetchall()
     reviews = conn.execute(
@@ -608,8 +611,9 @@ def load_stand_documents(
             StandDocument(
                 product_id=pid,
                 stand_code=p["stand_code"],
+                owner_name=p.get("owner_name") or p["stand_code"],
                 url_slug=p.get("url_slug") or "",
-                product_name=p["product_name"],
+                product_name=p["product_name"] or p.get("owner_name") or p["stand_code"],
                 category=p["category"],
                 session_number=int(p.get("session_number") or 1),
                 description=p["description"],

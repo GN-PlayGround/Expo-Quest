@@ -492,31 +492,35 @@ function renderLeaderboardRowsHtml(rankings) {
   return rankings
     .map((item) => {
       const rankClass = item.rank_pos <= 3 ? `rank-num rank-${item.rank_pos}` : "rank-num";
+      const reviewCount = Number(item.review_count || 0);
+      const hasReviews = reviewCount > 0;
       const globalScore = Number(item.global_score || 0).toFixed(1);
       const bayes = Number(item.bayesian_rating || 0).toFixed(2);
       const posC = Number(item.pos_count || 0);
       const negC = Number(item.neg_count || 0);
-      const sessLabel = item.session_number ? ` • Sesi ${item.session_number}` : "";
+      const sessLabel = "";
       return `
         <tr>
           <td><span class="${rankClass}">${item.rank_pos}</span></td>
           <td>
             <strong>${escapeHtml(item.product_name)}</strong>
-            <div class="muted">${escapeHtml(item.stand_code)} • <span class="pill neutral" style="padding:1px 7px;font-size:0.72rem;">${escapeHtml(item.category)}${escapeHtml(sessLabel)}</span></div>
+            <div class="muted">${escapeHtml(item.owner_name || item.stand_code)} • <span class="pill neutral" style="padding:1px 7px;font-size:0.72rem;">${escapeHtml(item.category)}${escapeHtml(sessLabel)}</span></div>
           </td>
           <td>
             <span class="score-badge">${globalScore} / 100</span>
-            <div class="muted">Skor Personal: ${Number(item.personal_bm25_score || 0).toFixed(1)}</div>
+            <div class="muted">${hasReviews ? `Skor Personal: ${Number(item.personal_bm25_score || 0).toFixed(1)}` : "Belum ada ulasan"}</div>
           </td>
           <td>
-            <strong>${Number(item.avg_rating).toFixed(2)} / 10</strong>
-            <div class="muted">Bayes: ${bayes}</div>
+            ${hasReviews
+              ? `<strong>${Number(item.avg_rating).toFixed(2)} / 10</strong><div class="muted">Bayes: ${bayes}</div>`
+              : `<span class="muted">Belum dinilai</span>`
+            }
           </td>
           <td>
             <span class="pos-chip">+${posC}</span>
             <span class="neg-chip">-${negC}</span>
           </td>
-          <td>${item.review_count} penilai</td>
+          <td>${reviewCount} penilai</td>
         </tr>
       `;
     })
@@ -610,6 +614,7 @@ function renderLeaderboardWidget(containerId, snapshot, onAutoRefresh, options =
       ? baseList.filter(
           (item) =>
             String(item.product_name || "").toLowerCase().includes(q) ||
+            String(item.owner_name || "").toLowerCase().includes(q) ||
             String(item.stand_code || "").toLowerCase().includes(q) ||
             String(item.category || "").toLowerCase().includes(q)
         )

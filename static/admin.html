@@ -686,8 +686,8 @@
               return `
             <tr>
               <td>
-                <strong>${escapeHtml(st.product_name)}</strong>
-                <div class="muted">${escapeHtml(st.stand_code)} • ${escapeHtml(st.category)} • Sesi ${st.session_number || 1} • Urutan #${st.route_order || 1}</div>
+                <strong>${escapeHtml(st.product_name || "Judul belum diisi kelompok")}</strong>
+                <div class="muted">${escapeHtml(st.stand_code)} • ${escapeHtml(st.category)} • Sesi ${st.session_number || 1} • Urutan #${st.route_order || 1} • <span class="pill ${st.is_profile_complete ? "success" : "warning"}" style="font-size:0.7rem; padding:1px 7px;">${st.is_profile_complete ? "Lengkap" : "Belum Lengkap"}</span></div>
                 <div class="muted" style="font-family:monospace; font-size:0.75rem;">${escapeHtml(urlPath)}</div>
                 ${st.members ? `<div class="muted">Anggota: ${escapeHtml(st.members)}</div>` : ""}
               </td>

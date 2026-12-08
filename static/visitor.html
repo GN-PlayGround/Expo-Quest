@@ -67,9 +67,9 @@
             <div>
               <span class="pill" id="stand-code-pill">KLP-A01</span>
               <span class="pill neutral" id="stand-cat-pill">Kelas A</span>
-              <span class="pill warning" id="stand-session-pill">Sesi 1</span>
+              <!-- <span class="pill warning" id="stand-session-pill">Sesi 1</span> -->
               <h3 id="stand-product-name" style="margin: 6px 0 2px;">Judul Presentasi</h3>
-              <div class="muted" id="stand-meta">PJ Kelas • Sesi</div>
+              <div class="muted" id="stand-meta">Kelompok • Kelas</div>
             </div>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-switch-stand">Pilih Kelompok Lain</button>
           </div>
@@ -147,12 +147,14 @@
         <span class="pill" id="visited-summary-pill">0 / 16 Kelompok</span>
       </div>
       <div class="list-toolbar" style="margin-bottom: 10px;">
+        <!--
         <div class="tabs" style="margin-bottom: 0;">
           <button type="button" class="tab-btn active" data-sess-filter="all">Semua Sesi</button>
           <button type="button" class="tab-btn" data-sess-filter="1">Sesi 1</button>
           <button type="button" class="tab-btn" data-sess-filter="2">Sesi 2</button>
           <button type="button" class="tab-btn" data-sess-filter="3">Sesi 3</button>
         </div>
+        -->
         <select id="group-class-filter" style="width: auto; min-width: 140px;" aria-label="Filter kelas">
           <option value="all">Semua Kelas</option>
           <option value="Kelas A">Kelas A</option>
@@ -310,11 +312,12 @@
 
         document.getElementById("stand-empty-hint").classList.add("hidden");
         document.getElementById("stand-review-box").classList.remove("hidden");
-        document.getElementById("stand-code-pill").textContent = stand.stand_code;
+        document.getElementById("stand-code-pill").textContent = stand.owner_name || "Kelompok";
         document.getElementById("stand-cat-pill").textContent = stand.category;
-        document.getElementById("stand-session-pill").textContent = `Sesi ${stand.session_number || 1}`;
+        const sessPillEl = document.getElementById("stand-session-pill");
+        if (sessPillEl) sessPillEl.textContent = `Sesi ${stand.session_number || 1}`;
         document.getElementById("stand-product-name").textContent = stand.product_name;
-        document.getElementById("stand-meta").textContent = `${stand.owner_name} • ${stand.category} • Sesi ${stand.session_number || 1}`;
+        document.getElementById("stand-meta").textContent = `${stand.owner_name} • ${stand.category}`;
 
         document.getElementById("stand-full-profile").innerHTML = `
           <div><strong>Deskripsi:</strong> ${escapeHtml(stand.description)}</div>
@@ -412,13 +415,13 @@
               <div class="group-card-item ${g.already_reviewed ? "reviewed" : ""}">
                 <div>
                   <div style="display:flex; justify-content:space-between; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
-                    <span class="pill neutral" style="font-size:0.72rem; padding:2px 8px;">${escapeHtml(g.category)} • Sesi ${g.session_number}</span>
+                    <span class="pill neutral" style="font-size:0.72rem; padding:2px 8px;">${escapeHtml(g.category)}</span>
                     <span class="pill ${g.already_reviewed ? "success" : "warning"}" style="font-size:0.72rem; padding:2px 8px;">
                       ${g.already_reviewed ? "Sudah Diulas" : `${g.review_count} penilai`}
                     </span>
                   </div>
                   <strong style="display:block; font-size:0.95rem;">${escapeHtml(g.product_name)}</strong>
-                  <div class="muted">${escapeHtml(g.stand_code)}${g.owner_name ? ` • ${escapeHtml(g.owner_name)}` : ""}${g.images && g.images.length ? ` • ${g.images.length} gambar` : ""}${g.members ? ` • ${escapeHtml(g.members).slice(0, 48)}` : ""}</div>
+                  <div class="muted">${escapeHtml(g.owner_name || g.stand_code)}${g.images && g.images.length ? ` • ${g.images.length} gambar` : ""}${g.members ? ` • ${escapeHtml(g.members).slice(0, 48)}` : ""}</div>
                 </div>
                 <button type="button" class="btn ${g.already_reviewed ? "btn-secondary" : "btn-primary"} btn-sm" onclick="selectStandFromRoute('${escapeHtml(g.url_slug || g.stand_code)}')">
                   ${g.already_reviewed ? "Lihat Ulasan Saya" : "Nilai Presentasi"}
@@ -503,6 +506,7 @@
           ? base.filter(
             (item) =>
               String(item.product_name || "").toLowerCase().includes(q) ||
+              String(item.owner_name || "").toLowerCase().includes(q) ||
               String(item.stand_code || "").toLowerCase().includes(q) ||
               String(item.category || "").toLowerCase().includes(q)
           )
@@ -519,7 +523,7 @@
                     <td><span class="${rankClass}">${item.rank_pos}</span></td>
                     <td>
                       <strong>${escapeHtml(item.product_name)}</strong>
-                      <div class="muted">${escapeHtml(item.stand_code)} • ${escapeHtml(item.category)} • Sesi ${item.session_number || 1}</div>
+                      <div class="muted">${escapeHtml(item.owner_name || item.stand_code)} • ${escapeHtml(item.category)}</div>
                     </td>
                     <td><span class="score-badge">${Number(item.local_score).toFixed(1)} / 100</span></td>
                     <td>${item.my_rating !== null ? `<strong>${item.my_rating} / 10</strong>` : `<span class="muted">Belum dinilai</span>`}</td>
@@ -604,8 +608,8 @@
             (s) => `
               <div class="route-step">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                  <strong>${escapeHtml(s.product_name)} (${escapeHtml(s.stand_code)})</strong>
-                  <span class="pill neutral" style="font-size:0.72rem;">${escapeHtml(s.category)} • Sesi ${s.session_number || 1}</span>
+                  <strong>${escapeHtml(s.product_name)}${s.owner_name ? ` (${escapeHtml(s.owner_name)})` : ""}</strong>
+                  <span class="pill neutral" style="font-size:0.72rem;">${escapeHtml(s.category)}</span>
                 </div>
                 <div class="muted" style="margin:4px 0 8px;">${escapeHtml(s.reason)}</div>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="selectStandFromRoute('${escapeHtml(s.url_slug || s.stand_code)}')">
@@ -646,6 +650,7 @@
         ? allReviews.filter(
           (r) =>
             String(r.product_name || "").toLowerCase().includes(q) ||
+            String(r.owner_name || "").toLowerCase().includes(q) ||
             String(r.stand_code || "").toLowerCase().includes(q) ||
             String(r.comment || "").toLowerCase().includes(q)
         )
@@ -659,7 +664,7 @@
             (r) => `
             <div class="review-item">
               <div class="review-meta">
-                <strong>${escapeHtml(r.product_name)} (${escapeHtml(r.stand_code)} • ${escapeHtml(r.category)} • Sesi ${r.session_number || 1})</strong>
+                <strong>${escapeHtml(r.product_name)} (${escapeHtml(r.owner_name || r.stand_code)} • ${escapeHtml(r.category)})</strong>
                 <div>${renderStarsText(r.rating)}</div>
               </div>
               <div>${escapeHtml(r.comment)}</div>
