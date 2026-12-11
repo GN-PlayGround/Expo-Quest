@@ -3,7 +3,7 @@ services:
     # Image hasil build GitHub Actions di GHCR (sesuai aturan Lab SINF: pull image tanpa service database)
     # Jika nama repo diubah mengikuti format [kodemk]-[nama_aplikasi]-[team/individual]-[2026],
     # sesuaikan nilai APP_IMAGE melalui Environment Variables Portainer atau file .env.
-    image: ${APP_IMAGE:-ghcr.io/amflabdev/live_presentation_quest:latest}
+    image: ${APP_IMAGE:-ghcr.io/gn-playground/expo-quest:latest}
     restart: unless-stopped
     ports:
       - "${APP_PORT:-8080}:8080"
