@@ -10,5 +10,6 @@ __pycache__
 .venv
 venv
 uploads/avatars/*
+uploads/groups/*
 README.md
 LICENSE

@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dashboard PJ Kelas — ExpoQuest</title>
-  <link rel="stylesheet" href="/css/style.css?v=13" />
+  <link rel="stylesheet" href="/css/style.css?v=17" />
 </head>
 
 <body>
@@ -14,7 +14,7 @@
       <div class="brand">
         <div class="brand-logo">EQ</div>
         <div>
-          <div>Dashboard PJ Kelas</div>
+          <div data-page-heading>Dashboard PJ Kelas</div>
           <div class="muted" id="pj-identity">Memuat data PJ Kelas...</div>
         </div>
       </div>
@@ -133,13 +133,18 @@
           <p class="card-subtitle">URL kelompok hanya dapat dibagikan setelah kelompok melengkapi seluruh keperluannya
             (Judul, Anggota, Deskripsi, &amp; Gambar).</p>
         </div>
-        <button type="button" class="btn btn-secondary btn-sm" onclick="copyAllGroupUrls()">Salin URL Siap</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-pj-open-all" onclick="bulkClassLinkAccess('open_ready')">Buka Semua Link Siap</button>
+          <button type="button" class="btn btn-danger btn-sm" id="btn-pj-close-all" onclick="bulkClassLinkAccess('close_all')">Tutup Semua Penilaian</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="copyAllGroupUrls()">Salin URL Siap</button>
+        </div>
       </div>
+      <div id="pj-schedule-alert-box" class="profile-kv hidden" style="margin-bottom: 12px;"></div>
       <div id="pj-groups-list"></div>
     </section>
   </main>
 
-  <script src="/js/common.js?v=13"></script>
+  <script src="/js/common.js?v=15"></script>
   <script>
     let cachedPjData = null;
     let editingGroupId = null;
@@ -163,6 +168,22 @@
         await loadPjDashboard();
       } catch (err) {
         showToast(err.message || "Gagal memperbarui akses link kelompok.", "error");
+      }
+    }
+
+    async function bulkClassLinkAccess(action) {
+      if (action === "close_all" && !confirm("Tutup semua akses penilaian yang sedang terbuka di kelas ini? Kelompok yang ditutup tidak bisa lagi menerima ulasan baru.")) {
+        return;
+      }
+      try {
+        const res = await apiFetch("/api/pj/class-link-access", {
+          method: "POST",
+          body: JSON.stringify({ action }),
+        });
+        showToast(res.message || "Status penilaian kelas diperbarui.", "success");
+        await loadPjDashboard();
+      } catch (err) {
+        showToast(err.message || "Gagal memperbarui penilaian kelas.", "error");
       }
     }
 
@@ -293,12 +314,39 @@
     async function loadPjDashboard() {
       const data = await apiFetch("/api/pj/dashboard");
       cachedPjData = data;
-      const { pj, groups, session_counts } = data;
+      const { pj, groups, session_counts, schedule_alert, admin_locked } = data;
+      const isClassAdminLocked = Boolean(admin_locked || (schedule_alert && schedule_alert.admin_locked));
 
-      document.getElementById("pj-identity").textContent = `${pj.nama} (@${pj.username}) • PJ ${pj.assigned_class}`;
+      document.getElementById("pj-identity").textContent = `${pj.nama} (@${pj.username})`;
       document.getElementById("pj-class-badge").textContent = pj.assigned_class;
       document.getElementById("pj-groups-badge").textContent = `${groups.length} Kelompok`;
       document.getElementById("pj-grp-class").value = pj.assigned_class;
+
+      const btnOpenAll = document.getElementById("btn-pj-open-all");
+      const btnCloseAll = document.getElementById("btn-pj-close-all");
+      if (btnOpenAll) btnOpenAll.disabled = isClassAdminLocked;
+      if (btnCloseAll) btnCloseAll.disabled = isClassAdminLocked;
+
+      const alertBox = document.getElementById("pj-schedule-alert-box");
+      if (alertBox && (schedule_alert || isClassAdminLocked)) {
+        alertBox.classList.remove("hidden");
+        if (isClassAdminLocked) {
+          alertBox.style.borderColor = "#fca5a5";
+          alertBox.style.background = "#fef2f2";
+          alertBox.style.color = "#991b1b";
+          alertBox.innerHTML = `<strong>Dikunci Final oleh Admin:</strong> Penilaian untuk ${escapeHtml(pj.assigned_class)} telah ditutup dan dikunci oleh Admin. PJ Kelas tidak dapat membuka kembali akses link kecuali Admin melepas kunci.`;
+        } else if (schedule_alert.is_overdue) {
+          alertBox.style.borderColor = "#f59e0b";
+          alertBox.style.background = "#fffbeb";
+          alertBox.style.color = "#92400e";
+          alertBox.innerHTML = `<strong>Pengingat Jadwal (${escapeHtml(schedule_alert.now_wib)} WIB):</strong> Sudah melewati target tutup penilaian ${escapeHtml(schedule_alert.category)} (${escapeHtml(schedule_alert.close_reminder)} WIB), namun masih ada <strong>${schedule_alert.open_count}</strong> kelompok terbuka. Jika presentasi sudah selesai, klik <strong>Tutup Semua Penilaian</strong> (biarkan terbuka sementara jika presentasi masih berlangsung/molor).`;
+        } else {
+          alertBox.style.borderColor = "var(--border)";
+          alertBox.style.background = "var(--surface-alt)";
+          alertBox.style.color = "inherit";
+          alertBox.innerHTML = `<strong>Jadwal Target ${escapeHtml(schedule_alert.category)}:</strong> Presentasi ${escapeHtml(schedule_alert.present_start)}–${escapeHtml(schedule_alert.present_end)} WIB • Target tutup penilaian: <strong>${escapeHtml(schedule_alert.close_reminder)} WIB</strong> (${schedule_alert.open_count} terbuka • ${schedule_alert.closed_count} selesai/ditutup • Sekarang ${escapeHtml(schedule_alert.now_wib)} WIB).`;
+        }
+      }
 
       /*
       if (editingGroupId === null) {
@@ -343,7 +391,15 @@
                       <span class="pill neutral">${escapeHtml(g.category)}</span>
                       <!-- <span class="pill warning">Sesi ${g.session_number} • Urutan #${g.route_order}</span> -->
                       <span class="pill ${g.is_profile_complete ? "success" : "danger"}">${g.is_profile_complete ? "Profil Lengkap" : "Profil Belum Lengkap"}</span>
-                      ${g.is_profile_complete ? `<span class="pill ${g.url_unlocked ? "success" : "warning"}">${g.url_unlocked ? "Akses Link Kelompok Terbuka" : "Akses Link Kelompok Terkunci"}</span>` : ""}
+                      ${g.is_profile_complete
+                        ? (isClassAdminLocked
+                            ? `<span class="pill danger">Dikunci Final Admin</span>`
+                            : (g.url_unlocked
+                                ? `<span class="pill success">Penilaian Dibuka</span>`
+                                : (g.presentation_status === "closed"
+                                    ? `<span class="pill neutral">Selesai • Penilaian Ditutup</span>`
+                                    : `<span class="pill warning">Akses Link Terkunci</span>`)))
+                        : ""}
                       <strong style="display:block; margin-top:6px; font-size:1rem;">${escapeHtml(g.product_name || "Belum diisi oleh kelompok")}</strong>
                       ${g.members ? `<div class="muted">Anggota: ${escapeHtml(g.members)}</div>` : ""}
                       ${g.description ? `<div class="muted">${escapeHtml(g.description)}</div>` : ""}
@@ -363,9 +419,11 @@
               }
                   <div style="display:flex; gap:8px; flex-wrap:wrap;">
                     ${g.is_profile_complete
-                ? `<button type="button" class="btn ${g.url_unlocked ? "btn-secondary" : "btn-primary"} btn-sm" onclick="toggleGroupLinkAccess(${g.id}, ${!g.url_unlocked})">
-                          ${g.url_unlocked ? "Kunci Akses Link" : "Buka Akses Link ke Kelompok"}
-                        </button>`
+                ? (isClassAdminLocked
+                    ? `<button type="button" class="btn btn-secondary btn-sm" disabled>Dikunci oleh Admin</button>`
+                    : `<button type="button" class="btn ${g.url_unlocked ? "btn-danger" : "btn-primary"} btn-sm" onclick="toggleGroupLinkAccess(${g.id}, ${!g.url_unlocked})">
+                          ${g.url_unlocked ? "Tutup Penilaian" : (g.presentation_status === "closed" ? "Buka Kembali Akses Link" : "Buka Akses Link ke Kelompok")}
+                        </button>`)
                 : ""
               }
                     <button type="button" class="btn btn-secondary btn-sm" onclick="startEditGroup(${g.id})">Edit Akun</button>

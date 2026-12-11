@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ExpoQuest — Masuk Penilai</title>
-  <link rel="stylesheet" href="/css/style.css?v=12" />
+  <link rel="stylesheet" href="/css/style.css?v=20" />
 </head>
 <body>
   <div class="auth-shell">
     <div class="hero-banner">
       <div class="brand-logo" style="margin: 0 auto; width: 50px; height: 50px; font-size: 1.1rem;">EQ</div>
-      <h1>ExpoQuest</h1>
-      <p>Presentasi Streaming Prodi Sistem Informasi UIN Sunan Ampel Surabaya. Masuk tanpa email &amp; password!</p>
+      <h1 data-brand-name>ExpoQuest</h1>
+      <p><span data-event-subtitle>Presentasi Streaming SI UINSA</span>. Masuk tanpa email &amp; password!</p>
     </div>
 
     <div class="card">
@@ -19,9 +19,18 @@
         <div>
           <h2 class="card-title">Daftar / Masuk Pengunjung</h2>
           <p class="card-subtitle">
-            Setiap perangkat hanya dapat dipakai untuk <strong>1 akun mahasiswa (NIM)</strong>.
+            Setiap perangkat hanya dapat dipakai untuk <strong>1 akun penilai</strong>.
           </p>
         </div>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Kategori Pengunjung" style="margin-bottom: 14px;">
+        <button type="button" class="tab-btn active" id="tab-type-mahasiswa" data-visitor-type="mahasiswa">
+          Mahasiswa
+        </button>
+        <button type="button" class="tab-btn" id="tab-type-umum" data-visitor-type="umum">
+          Umum (Non-Mahasiswa)
+        </button>
       </div>
 
       <form id="form-visitor-enter">
@@ -29,10 +38,11 @@
           <label for="reg-nama">Nama Lengkap</label>
           <input id="reg-nama" type="text" required placeholder="Contoh: Siti Rahmawati" />
         </div>
-        <div class="form-group">
-          <label for="reg-nim">NIM</label>
-          <input id="reg-nim" type="text" required placeholder="Contoh: 2210511045" />
-        </div>
+        <div id="visitor-mahasiswa-fields">
+          <div class="form-group">
+            <label for="reg-nim">NIM</label>
+            <input id="reg-nim" type="text" required placeholder="Contoh: 2210511045" />
+          </div>
           <div class="form-group">
             <label for="reg-fakultas">Fakultas</label>
             <input id="reg-fakultas" type="text" required placeholder="Contoh: Saintek" />
@@ -41,8 +51,19 @@
             <label for="reg-prodi">Program Studi (Prodi)</label>
             <input id="reg-prodi" type="text" required placeholder="Contoh: Sistem Informasi" />
           </div>
+        </div>
+        <div id="visitor-umum-fields" class="hidden">
+          <div class="form-group">
+            <label for="reg-email">Email</label>
+            <input id="reg-email" type="email" placeholder="Contoh: nama@email.com" />
+          </div>
+          <div class="form-group">
+            <label for="reg-pekerjaan">Pekerjaan / Instansi</label>
+            <input id="reg-pekerjaan" type="text" placeholder="Contoh: Praktisi IT, Dosen, Alumni, Umum" />
+          </div>
+        </div>
         <div class="form-group">
-          <label>Selfie Kamera Mahasiswa (Wajib saat pendaftaran awal)</label>
+          <label id="selfie-label">Selfie Kamera (Wajib saat pendaftaran awal)</label>
           <div class="scanner-box" id="selfie-box" style="margin-bottom: 8px;">
             <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;">
               <button type="button" class="btn btn-primary btn-sm" id="btn-open-selfie">
@@ -88,7 +109,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=12"></script>
+  <script src="/js/common.js?v=15"></script>
   <script>
     const params = new URLSearchParams(window.location.search);
     const nextPath = params.get("next");
@@ -233,16 +254,46 @@
       reader.readAsDataURL(file);
     });
 
+    let activeVisitorType = "mahasiswa";
+
+    function switchVisitorType(type) {
+      activeVisitorType = type === "umum" ? "umum" : "mahasiswa";
+      const isUmum = activeVisitorType === "umum";
+      document.getElementById("tab-type-mahasiswa").classList.toggle("active", !isUmum);
+      document.getElementById("tab-type-umum").classList.toggle("active", isUmum);
+      document.getElementById("visitor-mahasiswa-fields").classList.toggle("hidden", isUmum);
+      document.getElementById("visitor-umum-fields").classList.toggle("hidden", !isUmum);
+
+      document.getElementById("reg-nim").required = !isUmum;
+      document.getElementById("reg-fakultas").required = !isUmum;
+      document.getElementById("reg-prodi").required = !isUmum;
+      document.getElementById("reg-email").required = isUmum;
+      document.getElementById("reg-pekerjaan").required = isUmum;
+
+      document.getElementById("reg-nama").placeholder = isUmum
+        ? "Contoh: Budi Santoso"
+        : "Contoh: Siti Rahmawati";
+    }
+
+    document.getElementById("tab-type-mahasiswa").addEventListener("click", () => switchVisitorType("mahasiswa"));
+    document.getElementById("tab-type-umum").addEventListener("click", () => switchVisitorType("umum"));
+
     async function submitEnter(queueTicket = null) {
       const payload = {
+        visitor_type: activeVisitorType,
         nama: document.getElementById("reg-nama").value.trim(),
-        nim: document.getElementById("reg-nim").value.trim(),
-        fakultas: document.getElementById("reg-fakultas").value.trim(),
-        prodi: document.getElementById("reg-prodi").value.trim(),
         device_id: getDeviceId(),
         avatar_data: compressedAvatarData,
         queue_ticket: queueTicket,
       };
+      if (activeVisitorType === "umum") {
+        payload.email = document.getElementById("reg-email").value.trim();
+        payload.pekerjaan = document.getElementById("reg-pekerjaan").value.trim();
+      } else {
+        payload.nim = document.getElementById("reg-nim").value.trim();
+        payload.fakultas = document.getElementById("reg-fakultas").value.trim();
+        payload.prodi = document.getElementById("reg-prodi").value.trim();
+      }
       const btn = document.getElementById("btn-submit-enter");
       btn.disabled = true;
 

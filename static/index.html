@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ExpoQuest</title>
-  <link rel="stylesheet" href="/css/style.css?v=8" />
+  <link rel="stylesheet" href="/css/style.css?v=14" />
   <style>
     .stage-topbar {
       background: var(--surface);
@@ -13,17 +14,20 @@
       top: 0;
       z-index: 20;
     }
+
     .stage-container {
       max-width: 1280px;
       margin: 0 auto;
       padding: 22px 20px 48px;
     }
+
     .stage-stats {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 14px;
       margin-bottom: 20px;
     }
+
     .stage-kpi {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -31,23 +35,27 @@
       padding: 16px 18px;
       box-shadow: var(--shadow);
     }
+
     .stage-kpi-label {
       font-size: 0.85rem;
       color: var(--muted);
       font-weight: 600;
     }
+
     .stage-kpi-value {
       font-size: 2rem;
       font-weight: 800;
       margin-top: 4px;
       color: var(--text);
     }
+
     .podium-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 16px;
       margin-bottom: 20px;
     }
+
     .podium-card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -55,43 +63,79 @@
       padding: 20px;
       box-shadow: var(--shadow);
     }
+
     .podium-card.podium-1 {
       background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
       border-color: #fcd34d;
     }
+
     .podium-card.podium-2 {
       background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
       border-color: #cbd5e1;
     }
+
     .podium-card.podium-3 {
       background: linear-gradient(180deg, #fff7ed 0%, #ffffff 100%);
       border-color: #fdba74;
     }
-    .podium-medal { font-size: 2rem; line-height: 1; }
-    .podium-title { font-size: 1.3rem; font-weight: 800; margin: 8px 0 3px; color: var(--text); }
-    .podium-sub { font-size: 0.88rem; color: var(--muted); margin-bottom: 12px; }
+
+    .podium-medal {
+      font-size: 2rem;
+      line-height: 1;
+    }
+
+    .podium-title {
+      font-size: 1.3rem;
+      font-weight: 800;
+      margin: 8px 0 3px;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+
+    .podium-sub {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+      overflow-wrap: anywhere;
+    }
+
     .podium-score-row {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
       gap: 10px;
+      flex-wrap: wrap;
       padding-top: 12px;
       border-top: 1px solid var(--border);
     }
-    .podium-score { font-size: 1.8rem; font-weight: 900; color: var(--primary); }
+
+    .podium-score {
+      font-size: 1.8rem;
+      font-weight: 900;
+      color: var(--primary);
+    }
+
     .stage-main-grid {
       display: grid;
       grid-template-columns: 1fr 290px;
       gap: 18px;
       align-items: start;
     }
+
+    .stage-main-grid > * {
+      min-width: 0;
+    }
+
     .stage-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 20px;
       box-shadow: var(--shadow);
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
+
     .join-qr-box {
       background: #ffffff;
       border: 1px solid var(--border);
@@ -101,35 +145,83 @@
       justify-content: center;
       margin: 12px 0;
     }
-    .join-qr-box svg { width: 190px; height: auto; }
-    @media (max-width: 1024px) {
-      .stage-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .podium-grid, .stage-main-grid { grid-template-columns: 1fr; }
+
+    .join-qr-box svg {
+      width: 190px;
+      height: auto;
     }
+
+    @media (max-width: 1024px) {
+      .stage-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .podium-grid,
+      .stage-main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
     @media (max-width: 640px) {
-      .stage-container { padding: 14px 10px 36px; }
-      .stage-card { padding: 14px 12px; border-radius: 14px; }
-      .stage-kpi { padding: 12px; }
-      .stage-kpi-value { font-size: 1.45rem; }
-      .podium-card { padding: 14px; }
+      .stage-container {
+        padding: 14px 10px 36px;
+      }
+
+      .stage-card {
+        padding: 14px 12px;
+        border-radius: 14px;
+      }
+
+      .stage-kpi {
+        padding: 12px;
+      }
+
+      .stage-kpi-value {
+        font-size: 1.45rem;
+      }
+
+      .podium-card {
+        padding: 14px;
+      }
+
+      .podium-title {
+        font-size: 1.08rem;
+      }
+
+      .podium-score {
+        font-size: 1.45rem;
+      }
+    }
+
+    @media (max-width: 400px) {
+      .stage-stats {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
+
 <body>
   <header class="stage-topbar">
     <div class="topbar-inner" style="max-width: 1280px;">
       <div class="brand">
         <div class="brand-logo">EQ</div>
         <div>
-          <div style="font-size: 1.15rem;">ExpoQuest</div>
-          <div class="muted" id="pub-schedule-line">Presentasi Streaming Prodi Sistem Informasi UIN Sunan Ampel Surabaya</div>
+          <div style="font-size: 1.15rem;" data-brand-name>ExpoQuest</div>
+          <div class="muted" id="pub-schedule-line" data-event-subtitle>Presentasi Streaming SI UINSA</div>
         </div>
       </div>
       <div class="user-pill">
         <span class="pill warning">Update berikutnya: <strong id="pub-countdown">--:--</strong></span>
         <a href="/visitor/login" class="btn btn-primary btn-sm">Masuk Penilai</a>
         <button type="button" class="btn btn-secondary btn-sm" onclick="toggleFullscreen()">
-          <svg class="inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <svg class="inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 3 21 3 21 9" />
+            <polyline points="9 21 3 21 3 15" />
+            <line x1="21" y1="3" x2="14" y2="10" />
+            <line x1="3" y1="21" x2="10" y2="14" />
+          </svg>
           Layar Penuh
         </button>
       </div>
@@ -163,7 +255,8 @@
         <div class="card-header">
           <div>
             <h2 class="card-title" style="font-size: 1.2rem;">Peringkat Global (Kelas A, B, C &amp; Gabungan)</h2>
-            <p class="card-subtitle">Diperhitungkan otomatis dari kualitas ulasan, sentimen masukan, rating (1–10 bintang), jumlah penilai, dan preferensi personal.</p>
+            <p class="card-subtitle">Diperhitungkan otomatis dari kualitas ulasan, sentimen masukan, rating (1–10
+              bintang), jumlah penilai, dan preferensi personal.</p>
           </div>
         </div>
         <div class="tabs" style="margin-bottom: 12px;">
@@ -174,7 +267,8 @@
         </div>
         <div id="pub-terms" class="term-chips"></div>
         <div class="list-toolbar">
-          <input type="search" id="pub-ranking-search" placeholder="Cari judul presentasi, nama kelompok, atau kelas..." aria-label="Cari peringkat global" />
+          <input type="search" id="pub-ranking-search" placeholder="Cari judul presentasi, nama kelompok, atau kelas..."
+            aria-label="Cari peringkat global" />
         </div>
         <div class="table-wrap">
           <table>
@@ -196,11 +290,13 @@
 
       <aside class="stage-card" style="text-align: center;">
         <h3 style="margin: 0 0 6px; font-size: 1.1rem;">Ikut Menilai &amp; Raih Lencana!</h3>
-        <p class="muted" style="margin: 0 0 12px;">Login ke aplikasi, lalu klik URL unik kelompok yang dibagikan PJ Kelas di ruang streaming.</p>
+        <p class="muted" style="margin: 0 0 12px;">Login ke aplikasi, lalu klik URL unik kelompok yang dibagikan PJ
+          Kelas di ruang streaming.</p>
         <div class="url-box" style="margin-bottom: 12px; justify-content: center;">
           <span class="url-code" id="pub-join-url" style="text-align: center;">-</span>
         </div>
-        <button type="button" class="btn btn-secondary btn-sm" style="width: 100%; margin-bottom: 8px;" onclick="copyJoinUrl()">
+        <button type="button" class="btn btn-secondary btn-sm" style="width: 100%; margin-bottom: 8px;"
+          onclick="copyJoinUrl()">
           Salin Tautan Aplikasi
         </button>
         <a href="/visitor/login" class="btn btn-primary" style="width: 100%;">Masuk &amp; Mulai Menilai</a>
@@ -211,7 +307,8 @@
       <div class="card-header">
         <div>
           <h2 class="card-title" style="font-size: 1.2rem;">10 Target Lencana Penilai Streaming</h2>
-          <p class="card-subtitle">Simak presentasi dari Kelas A, B, dan C, tulis ulasan bermutu, dan bagikan pencapaianmu!</p>
+          <p class="card-subtitle">Simak presentasi dari Kelas A, B, dan C, tulis ulasan bermutu, dan bagikan
+            pencapaianmu!</p>
         </div>
         <span class="pill success">Total 10 Lencana</span>
       </div>
@@ -220,7 +317,7 @@
     </section>
   </main>
 
-  <script src="/js/common.js?v=12"></script>
+  <script src="/js/common.js?v=15"></script>
   <script>
     let pubCountdownTimer = null;
     let latestPubData = null;
@@ -235,9 +332,9 @@
 
     function toggleFullscreen() {
       if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(() => {});
+        document.documentElement.requestFullscreen().catch(() => { });
       } else {
-        document.exitFullscreen().catch(() => {});
+        document.exitFullscreen().catch(() => { });
       }
     }
 
@@ -267,12 +364,12 @@
       const q = pubQuery.trim().toLowerCase();
       const filtered = q
         ? baseList.filter(
-            (item) =>
-              String(item.product_name || "").toLowerCase().includes(q) ||
-              String(item.owner_name || "").toLowerCase().includes(q) ||
-              String(item.stand_code || "").toLowerCase().includes(q) ||
-              String(item.category || "").toLowerCase().includes(q)
-          )
+          (item) =>
+            String(item.product_name || "").toLowerCase().includes(q) ||
+            String(item.owner_name || "").toLowerCase().includes(q) ||
+            String(item.stand_code || "").toLowerCase().includes(q) ||
+            String(item.category || "").toLowerCase().includes(q)
+        )
         : baseList;
       const paged = paginateSlice(filtered, pubPage, 10);
       pubPage = paged.page;
@@ -291,16 +388,21 @@
       document.getElementById("pub-reviews").textContent = stats.total_reviews ?? 0;
       document.getElementById("pub-last-updated").textContent = formatDateTime(data.last_updated_at);
 
+      if (data.schedule && data.schedule.site_config) {
+        applySiteBranding(data.schedule.site_config);
+      }
       if (data.schedule) {
+        const sc = data.schedule.site_config || getCachedSiteConfig();
+        const subTitle = sc.event_subtitle || "Presentasi Streaming SI UINSA";
         document.getElementById("pub-schedule-line").textContent =
-          `Presentasi Streaming SI UINSA • ${data.schedule.message} • Snapshot Tiap 1 Jam`;
+          `${subTitle} • ${data.schedule.message} • Snapshot Tiap 1 Jam`;
       }
 
       const rankings = data.rankings || [];
       const top3 = rankings.slice(0, 3);
       document.getElementById("podium-grid").innerHTML = top3.length
         ? top3
-            .map((item, idx) => `
+          .map((item, idx) => `
               <div class="podium-card podium-${idx + 1}">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
                   <span class="rank-num rank-${item.rank_pos}" style="width:auto; padding:0 10px;">Peringkat #${item.rank_pos}</span>
@@ -311,23 +413,23 @@
                 <div class="podium-score-row">
                   <div>
                     ${Number(item.review_count || 0) > 0
-                      ? `<div>${renderStarsText(item.avg_rating)} <span class="pos-chip">+${item.pos_count || 0}</span> <span class="neg-chip">-${item.neg_count || 0}</span></div>
+              ? `<div>${renderStarsText(item.avg_rating)} <span class="pos-chip">+${item.pos_count || 0}</span> <span class="neg-chip">-${item.neg_count || 0}</span></div>
                          <div class="muted">${item.review_count} penilai • Bayes ${Number(item.bayesian_rating).toFixed(2)}</div>`
-                      : `<div class="muted">Belum ada ulasan</div>
+              : `<div class="muted">Belum ada ulasan</div>
                          <div class="muted">0 penilai</div>`
-                    }
+            }
                   </div>
                   <div class="podium-score">${Number(item.global_score || 0).toFixed(1)}</div>
                 </div>
               </div>
             `)
-            .join("")
+          .join("")
         : "";
 
       const terms = data.global_query_terms || [];
       document.getElementById("pub-terms").innerHTML = terms.length
         ? `<span class="muted" style="align-self:center; margin-right:4px;">Topik Ulasan Populer:</span>` +
-          terms.slice(0, 10).map((t) => `<span class="term-chip">${escapeHtml(t.term)} (${Math.round((t.tfidf_weight || 0) * 100)}%)</span>`).join("")
+        terms.slice(0, 10).map((t) => `<span class="term-chip">${escapeHtml(t.term)} (${Math.round((t.tfidf_weight || 0) * 100)}%)</span>`).join("")
         : "";
 
       renderPublicTable(data);
@@ -370,4 +472,5 @@
     setInterval(loadPublicRanking, 60000);
   </script>
 </body>
+
 </html>

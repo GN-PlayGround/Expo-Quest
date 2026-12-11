@@ -23,11 +23,15 @@ from typing import Any
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Font
 
 from db import (
+    DEFAULT_SITE_CONFIG,
+    WIB,
     UniqueViolation,
     check_exhibition_open,
     close_pool,
+    compute_class_schedule_alerts,
     compute_live_ranking,
     ensure_ranking_snapshot,
     generate_unique_url_slug,
@@ -37,6 +41,9 @@ from db import (
     hash_password,
     init_db,
     load_stand_documents,
+    normalize_class_schedules,
+    normalize_locked_classes,
+    normalize_site_config,
     parse_dt,
     to_iso,
     utc_now,
@@ -668,7 +675,7 @@ def _compute_recommendations(
         SELECT
             p.id, p.stand_code, p.url_slug, p.product_name, p.category,
             p.session_number, p.route_order, p.badge_icon,
-            p.members, p.description, p.images_json,
+            p.members, p.members_json, p.description, p.images_json, p.url_unlocked,
             u.nama AS owner_name,
             COUNT(r.id) AS review_count
         FROM products p
@@ -679,9 +686,13 @@ def _compute_recommendations(
         """
     ).fetchall()
 
+    locked_classes = settings.get("locked_classes") or {}
     candidates = [
         s for s in unvisited
-        if int(s["id"]) not in visited_ids and _compute_group_completeness(s)[0]
+        if int(s["id"]) not in visited_ids
+        and _compute_group_completeness(s)[0]
+        and bool(s.get("url_unlocked"))
+        and not bool(locked_classes.get(s["category"], False))
     ]
     time_context = (
         f"Streaming Presentasi Online 3 Sesi • Jadwal referensi {settings['start_time']}–{settings['end_time']} WIB."
@@ -791,13 +802,107 @@ def _parse_images_json(raw: Any) -> list[str]:
     return [str(item).strip() for item in parsed if str(item).strip()][:MAX_GROUP_IMAGES]
 
 
+def _parse_members_json(raw: Any) -> list[dict[str, str]]:
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw) if isinstance(raw, str) else raw
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return []
+    if not isinstance(parsed, list):
+        return []
+    out: list[dict[str, str]] = []
+    seen_nims: set[str] = set()
+    for item in parsed:
+        if not isinstance(item, dict):
+            continue
+        nama = str(item.get("nama") or "").strip()
+        nim = re.sub(r"\s+", "", str(item.get("nim") or "").strip())
+        if not nama or not nim:
+            continue
+        key = nim.lower()
+        if key in seen_nims:
+            continue
+        seen_nims.add(key)
+        out.append({"nama": nama, "nim": nim})
+    return out
+
+
+def _format_members_display(members_list: list[dict[str, str]]) -> str:
+    return ", ".join(f"{m['nama']} ({m['nim']})" for m in members_list)
+
+
+def _normalize_members_payload(raw_list: Any) -> tuple[list[dict[str, str]], str, str | None]:
+    if not isinstance(raw_list, list) or not raw_list:
+        return [], "", "Daftar anggota kelompok (Nama & NIM) minimal 1 orang."
+    cleaned: list[dict[str, str]] = []
+    seen_nims: set[str] = set()
+    for idx, item in enumerate(raw_list, start=1):
+        if not isinstance(item, dict):
+            return [], "", f"Format data anggota ke-{idx} tidak valid."
+        nama = str(item.get("nama") or "").strip()
+        nim = re.sub(r"\s+", "", str(item.get("nim") or "").strip())
+        if len(nama) < 2:
+            return [], "", f"Nama anggota ke-{idx} wajib diisi (minimal 2 karakter)."
+        if len(nim) < 3:
+            return [], "", f"NIM untuk anggota '{nama}' wajib diisi (minimal 3 karakter)."
+        key = nim.lower()
+        if key in seen_nims:
+            return [], "", f"NIM '{nim}' terduplikasi dalam daftar anggota kelompok ini."
+        seen_nims.add(key)
+        cleaned.append({"nama": nama, "nim": nim})
+    return cleaned, _format_members_display(cleaned), None
+
+
+def _split_reviewable_members(
+    members_list: list[dict[str, str]], visitor_nim: str
+) -> tuple[list[dict[str, str]], dict[str, str] | None]:
+    norm_nim = re.sub(r"\s+", "", str(visitor_nim or "").strip()).lower()
+    reviewable: list[dict[str, str]] = []
+    self_member: dict[str, str] | None = None
+    for m in members_list:
+        m_nim = re.sub(r"\s+", "", str(m.get("nim") or "").strip()).lower()
+        if norm_nim and m_nim == norm_nim:
+            self_member = m
+        else:
+            reviewable.append(m)
+    return reviewable, self_member
+
+
+def _fetch_member_reviews_map(conn: Any, review_ids: list[int]) -> dict[int, list[dict[str, Any]]]:
+    if not review_ids:
+        return {}
+    rows = conn.execute(
+        """
+        SELECT review_id, member_name, member_nim, comment, pos_keywords_json, neg_keywords_json
+        FROM member_reviews
+        WHERE review_id = ANY(%s)
+        ORDER BY id ASC
+        """,
+        (review_ids,),
+    ).fetchall()
+    grouped: dict[int, list[dict[str, Any]]] = {}
+    for row in rows:
+        rid = int(row["review_id"])
+        grouped.setdefault(rid, []).append(
+            {
+                "member_name": row["member_name"],
+                "member_nim": row["member_nim"],
+                "comment": row["comment"],
+                "pos_keywords": json.loads(row.get("pos_keywords_json") or "[]"),
+                "neg_keywords": json.loads(row.get("neg_keywords_json") or "[]"),
+            }
+        )
+    return grouped
+
+
 def _compute_group_completeness(row: dict[str, Any]) -> tuple[bool, list[str]]:
     """Check whether a group has completed all required profile fields before URL sharing."""
     missing: list[str] = []
     if not str(row.get("product_name") or "").strip():
         missing.append("Judul Presentasi")
-    if not str(row.get("members") or "").strip():
-        missing.append("Anggota Kelompok")
+    if not _parse_members_json(row.get("members_json")):
+        missing.append("Anggota Kelompok (Nama & NIM)")
     if not str(row.get("description") or "").strip():
         missing.append("Deskripsi Singkat Materi")
     img_count = len(_parse_images_json(row.get("images_json")))
@@ -1044,6 +1149,17 @@ class PameranHandler(BaseHTTPRequestHandler):
             self._handle_public_ranking()
             return
 
+        if path == "/api/public/site-config":
+            settings = get_exhibition_settings()
+            self._send_json(
+                200,
+                {
+                    "site_config": settings.get("site_config") or DEFAULT_SITE_CONFIG,
+                    "defaults": DEFAULT_SITE_CONFIG,
+                },
+            )
+            return
+
         if path == "/api/public/join-qr":
             base_url = (query.get("base_url", [""])[0] or "").strip()
             self._handle_public_join_qr(base_url)
@@ -1128,6 +1244,12 @@ class PameranHandler(BaseHTTPRequestHandler):
             user = self._require_role("admin", "dosen")
             if user:
                 self._handle_admin_reviews_page(query)
+            return
+
+        if path == "/api/admin/reviews/export":
+            user = self._require_role("admin", "dosen")
+            if user:
+                self._handle_admin_reviews_export(query)
             return
 
         if path == "/api/admin/live-ranking":
@@ -1256,6 +1378,12 @@ class PameranHandler(BaseHTTPRequestHandler):
                     self._handle_pj_toggle_link(user, int(raw_id))
                 return
 
+        if path == "/api/pj/class-link-access":
+            user = self._require_role("pj_kelas")
+            if user:
+                self._handle_pj_class_link_access(user)
+            return
+
         if path == "/api/visitor/decode-qr":
             user = self._require_role("visitor")
             if user:
@@ -1278,6 +1406,18 @@ class PameranHandler(BaseHTTPRequestHandler):
             user = self._require_role("admin")
             if user:
                 self._handle_admin_update_settings()
+            return
+
+        if path == "/api/admin/site-config":
+            user = self._require_role("admin")
+            if user:
+                self._handle_admin_update_site_config()
+            return
+
+        if path == "/api/admin/class-link-access":
+            user = self._require_role("admin")
+            if user:
+                self._handle_admin_class_link_access()
             return
 
         if path == "/api/admin/ranking/refresh":
@@ -1388,7 +1528,7 @@ class PameranHandler(BaseHTTPRequestHandler):
     # ---------------- Auth Handlers ----------------
 
     def _handle_visitor_enter(self) -> None:
-        """Student entry: Nama, NIM, Fakultas, Prodi, Foto Profil + Device Lock + Client Queue."""
+        """Visitor entry: Mahasiswa (Nama, NIM, Fakultas, Prodi) or Umum (Nama, Email, Pekerjaan) + Photo + Device Lock."""
         if not self._require_open_schedule():
             return
 
@@ -1396,17 +1536,52 @@ class PameranHandler(BaseHTTPRequestHandler):
         if data is None:
             return
 
+        visitor_type = str(data.get("visitor_type") or "mahasiswa").strip().lower()
+        if visitor_type not in {"mahasiswa", "umum"}:
+            self._send_json(400, {"error": "Tipe pengunjung tidak valid. Pilih Mahasiswa atau Umum."})
+            return
+
         nama = str(data.get("nama", "")).strip()
-        nim = str(data.get("nim", "")).strip()
-        fakultas = str(data.get("fakultas", "")).strip()
-        prodi = str(data.get("prodi", "")).strip()
         device_id = str(data.get("device_id", "")).strip()
         avatar_data = str(data.get("avatar_data", "")).strip()
         queue_ticket = str(data.get("queue_ticket", "")).strip() or None
 
-        if not all([nama, nim, fakultas, prodi]):
-            self._send_json(400, {"error": "Nama, NIM, Fakultas, dan Prodi wajib diisi."})
-            return
+        if visitor_type == "umum":
+            email = str(data.get("email") or data.get("nim") or "").strip().lower()
+            pekerjaan = str(data.get("pekerjaan") or data.get("prodi") or "").strip()
+            if not all([nama, email, pekerjaan]):
+                self._send_json(400, {"error": "Nama Lengkap, Email, dan Pekerjaan wajib diisi."})
+                return
+            if len(nama) < 2:
+                self._send_json(400, {"error": "Nama Lengkap minimal 2 karakter."})
+                return
+            if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+                self._send_json(400, {"error": "Format email tidak valid. Contoh: nama@email.com"})
+                return
+            if len(pekerjaan) < 2:
+                self._send_json(400, {"error": "Pekerjaan wajib diisi (minimal 2 karakter)."})
+                return
+            nim = email
+            fakultas = "Umum"
+            prodi = pekerjaan
+            id_label = "Email"
+            actor_label = "pengunjung"
+        else:
+            nim = str(data.get("nim", "")).strip()
+            fakultas = str(data.get("fakultas", "")).strip()
+            prodi = str(data.get("prodi", "")).strip()
+            if not all([nama, nim, fakultas, prodi]):
+                self._send_json(400, {"error": "Nama, NIM, Fakultas, dan Prodi wajib diisi."})
+                return
+            if "@" in nim:
+                self._send_json(400, {"error": "Untuk pengunjung non-mahasiswa menggunakan email, silakan pilih tipe 'Umum'."})
+                return
+            if len(nim) < 4:
+                self._send_json(400, {"error": "NIM minimal 4 karakter."})
+                return
+            id_label = "NIM"
+            actor_label = "mahasiswa"
+
         if not device_id or len(device_id) < 8:
             self._send_json(400, {"error": "Identitas perangkat tidak valid. Aktifkan JavaScript/localStorage."})
             return
@@ -1444,8 +1619,8 @@ class PameranHandler(BaseHTTPRequestHandler):
                         403,
                         {
                             "error": (
-                                f"NIM '{nim}' sudah terdaftar pada perangkat smartphone lain. "
-                                "Satu mahasiswa hanya diizinkan memakai 1 perangkat."
+                                f"{id_label} '{nim}' sudah terdaftar pada perangkat smartphone lain. "
+                                f"Satu {actor_label} hanya diizinkan memakai 1 perangkat."
                             )
                         },
                     )
@@ -1456,7 +1631,7 @@ class PameranHandler(BaseHTTPRequestHandler):
                         409,
                         {
                             "error": (
-                                f"NIM '{nim}' sudah terdaftar atas nama lain. "
+                                f"{id_label} '{nim}' sudah terdaftar atas nama lain. "
                                 "Gunakan nama lengkap atau singkatannya yang sesuai."
                             )
                         },
@@ -1489,18 +1664,20 @@ class PameranHandler(BaseHTTPRequestHandler):
                 status_code = 200
                 msg = f"Selamat datang kembali, {existing_nim['nama']}!"
             else:
-                # Enforce 1 device = 1 NIM
+                # Enforce 1 device = 1 visitor account
                 existing_dev = conn.execute(
                     "SELECT nim FROM users WHERE role = 'visitor' AND device_id = %s LIMIT 1",
                     (device_id,),
                 ).fetchone()
                 if existing_dev is not None:
+                    prev_ident = str(existing_dev["nim"] or "")
+                    prev_label = "email" if "@" in prev_ident else "NIM"
                     self._send_json(
                         403,
                         {
                             "error": (
-                                f"Perangkat ini sudah pernah digunakan oleh NIM {existing_dev['nim']}. "
-                                "Satu perangkat hanya bisa dipakai untuk satu akun mahasiswa."
+                                f"Perangkat ini sudah pernah digunakan oleh {prev_label} {prev_ident}. "
+                                "Satu perangkat hanya bisa dipakai untuk satu akun penilai."
                             )
                         },
                     )
@@ -1528,7 +1705,7 @@ class PameranHandler(BaseHTTPRequestHandler):
                         (nim, nama, nim, fakultas, prodi, device_id, avatar_path, now),
                     ).fetchone()
                 except UniqueViolation:
-                    self._send_json(409, {"error": f"NIM atau perangkat sudah terdaftar."})
+                    self._send_json(409, {"error": f"{id_label} atau perangkat sudah terdaftar."})
                     return
                 assert inserted is not None
                 user_id = int(inserted["id"])
@@ -1543,7 +1720,11 @@ class PameranHandler(BaseHTTPRequestHandler):
                     "avatar_url": avatar_path,
                 }
                 status_code = 201
-                msg = "Akun mahasiswa & foto profil berhasil didaftarkan!"
+                msg = (
+                    "Akun pengunjung umum & foto profil berhasil didaftarkan!"
+                    if visitor_type == "umum"
+                    else "Akun mahasiswa & foto profil berhasil didaftarkan!"
+                )
 
         cookie_header = self._create_session_cookie(user_id)
         self._send_json(
@@ -1824,8 +2005,11 @@ class PameranHandler(BaseHTTPRequestHandler):
                     p.category,
                     p.session_number,
                     p.members,
+                    p.members_json,
                     p.description,
                     p.images_json,
+                    p.url_unlocked,
+                    p.presentation_status,
                     u.nama AS owner_name,
                     COUNT(r.id) AS review_count
                 FROM products p
@@ -1835,6 +2019,9 @@ class PameranHandler(BaseHTTPRequestHandler):
                 ORDER BY p.session_number ASC, p.category ASC, p.route_order ASC, p.id ASC
                 """
             ).fetchall()
+            member_reviews_map = _fetch_member_reviews_map(
+                conn, [int(r["review_id"]) for r in visited_rows if r.get("review_id")]
+            )
 
         visitor_reviews_for_local = [
             {"product_id": r["product_id"], "rating": r["rating"], "comment": r["comment"]}
@@ -1843,6 +2030,7 @@ class PameranHandler(BaseHTTPRequestHandler):
         local_ranking = compute_local_ranking(docs, visitor_reviews_for_local, min_stands=8)
         visited_ids = {int(r["product_id"]) for r in visited_rows}
 
+        locked_classes = settings.get("locked_classes") or {}
         groups_list = [
             {
                 "product_id": int(g["product_id"]),
@@ -1852,13 +2040,30 @@ class PameranHandler(BaseHTTPRequestHandler):
                 "category": g["category"],
                 "session_number": int(g.get("session_number") or 1),
                 "members": g.get("members") or "",
+                "members_list": _parse_members_json(g.get("members_json")),
                 "images": _parse_images_json(g.get("images_json")),
                 "owner_name": g["owner_name"],
+                "url_unlocked": bool(g.get("url_unlocked")) and not bool(locked_classes.get(g["category"], False)),
+                "presentation_status": (
+                    "closed"
+                    if bool(locked_classes.get(g["category"], False))
+                    else (
+                        "open"
+                        if bool(g.get("url_unlocked"))
+                        else ("closed" if g.get("presentation_status") == "closed" else "pending")
+                    )
+                ),
                 "review_count": int(g["review_count"]),
                 "already_reviewed": int(g["product_id"]) in visited_ids,
             }
             for g in all_groups
             if _compute_group_completeness(g)[0]
+            and (
+                bool(g.get("url_unlocked"))
+                or g.get("presentation_status") == "closed"
+                or bool(locked_classes.get(g["category"], False))
+                or int(g["product_id"]) in visited_ids
+            )
         ]
 
         reviews = [
@@ -1875,6 +2080,7 @@ class PameranHandler(BaseHTTPRequestHandler):
                 "comment": r["comment"],
                 "pos_keywords": json.loads(r.get("pos_keywords_json") or "[]"),
                 "neg_keywords": json.loads(r.get("neg_keywords_json") or "[]"),
+                "member_reviews": member_reviews_map.get(int(r["review_id"]), []),
                 "reviewed_at": to_iso(r["reviewed_at"]),
             }
             for r in visited_rows
@@ -1909,9 +2115,9 @@ class PameranHandler(BaseHTTPRequestHandler):
             product = conn.execute(
                 """
                 SELECT p.id, p.stand_code, p.url_slug, p.product_name, p.category,
-                       p.session_number, p.members, p.description,
+                       p.session_number, p.members, p.members_json, p.description,
                        p.features, p.user_limit, p.target_users, p.zone, p.badge_icon,
-                       p.images_json, u.nama AS owner_name
+                       p.images_json, p.url_unlocked, p.presentation_status, u.nama AS owner_name
                 FROM products p
                 JOIN users u ON u.id = p.owner_id
                 WHERE LOWER(p.url_slug) = LOWER(%s) OR UPPER(p.stand_code) = UPPER(%s)
@@ -1938,11 +2144,29 @@ class PameranHandler(BaseHTTPRequestHandler):
 
             existing = conn.execute(
                 """
-                SELECT rating, comment, pos_keywords_json, neg_keywords_json, created_at
+                SELECT id, rating, comment, pos_keywords_json, neg_keywords_json, created_at
                 FROM reviews WHERE product_id = %s AND visitor_id = %s
                 """,
                 (product["id"], user["id"]),
             ).fetchone()
+            locked_classes = settings.get("locked_classes") or {}
+            if existing is None and (
+                bool(locked_classes.get(product["category"], False))
+                or not bool(product.get("url_unlocked"))
+            ):
+                if bool(locked_classes.get(product["category"], False)):
+                    err_msg = f"Penilaian {product['category']} telah dikunci final oleh Admin."
+                elif str(product.get("presentation_status") or "") == "closed":
+                    err_msg = f"Penilaian untuk {product['owner_name']} sudah ditutup karena presentasi telah selesai."
+                else:
+                    err_msg = f"Akses link penilaian untuk {product['owner_name']} belum dibuka oleh PJ Kelas."
+                self._send_json(403, {"error": err_msg})
+                return
+            existing_member_reviews = (
+                _fetch_member_reviews_map(conn, [int(existing["id"])]).get(int(existing["id"]), [])
+                if existing is not None
+                else []
+            )
 
         if not qr_valid:
             self._send_json(403, {"error": qr_err or "Tautan tidak valid atau sudah kedaluwarsa."})
@@ -1957,11 +2181,18 @@ class PameranHandler(BaseHTTPRequestHandler):
                 "comment": existing["comment"],
                 "pos_keywords": json.loads(existing.get("pos_keywords_json") or "[]"),
                 "neg_keywords": json.loads(existing.get("neg_keywords_json") or "[]"),
+                "member_reviews": existing_member_reviews,
                 "created_at": to_iso(existing["created_at"]),
             }
 
         stand_payload = dict(product)
+        members_list = _parse_members_json(stand_payload.pop("members_json", "[]"))
+        reviewable_members, self_member = _split_reviewable_members(members_list, user.get("nim") or "")
         stand_payload["images"] = _parse_images_json(stand_payload.pop("images_json", "[]"))
+        stand_payload["members_list"] = members_list
+        stand_payload["reviewable_members"] = reviewable_members
+        stand_payload["is_self_member"] = self_member is not None
+        stand_payload["self_member"] = self_member
 
         self._send_json(
             200,
@@ -2016,7 +2247,8 @@ class PameranHandler(BaseHTTPRequestHandler):
 
             product = conn.execute(
                 """
-                SELECT id, stand_code, product_name, members, description, images_json
+                SELECT id, stand_code, product_name, category, members, members_json, description,
+                       images_json, url_unlocked, presentation_status
                 FROM products
                 WHERE UPPER(stand_code) = UPPER(%s) OR LOWER(url_slug) = LOWER(%s)
                 LIMIT 1
@@ -2032,19 +2264,104 @@ class PameranHandler(BaseHTTPRequestHandler):
                     {"error": "Profil kelompok ini belum dilengkapi oleh kelompoknya sehingga belum siap dinilai."},
                 )
                 return
+            locked_classes = settings.get("locked_classes") or {}
+            if bool(locked_classes.get(product["category"], False)):
+                self._send_json(
+                    403,
+                    {"error": f"Penilaian {product['category']} telah dikunci final oleh Admin."},
+                )
+                return
+            if not bool(product.get("url_unlocked")):
+                is_closed = str(product.get("presentation_status") or "") == "closed"
+                self._send_json(
+                    403,
+                    {
+                        "error": (
+                            "Penilaian untuk kelompok ini sudah ditutup karena presentasi telah selesai."
+                            if is_closed
+                            else "Penilaian belum dapat dikirim karena akses link kelompok ini belum dibuka oleh PJ Kelas."
+                        )
+                    },
+                )
+                return
+
+            members_list = _parse_members_json(product.get("members_json"))
+            reviewable_members, self_member = _split_reviewable_members(members_list, user.get("nim") or "")
+            raw_member_reviews = data.get("member_reviews")
+            if raw_member_reviews is None:
+                raw_member_reviews = []
+            if not isinstance(raw_member_reviews, list):
+                self._send_json(400, {"error": "Format komentar per anggota tidak valid."})
+                return
+
+            expected_by_nim = {m["nim"].lower(): m for m in reviewable_members}
+            self_nim_lower = self_member["nim"].lower() if self_member else ""
+            cleaned_member_reviews: list[dict[str, Any]] = []
+            seen_submitted_nims: set[str] = set()
+
+            for entry in raw_member_reviews:
+                if not isinstance(entry, dict):
+                    self._send_json(400, {"error": "Format komentar anggota tidak valid."})
+                    return
+                m_nim = re.sub(r"\s+", "", str(entry.get("member_nim") or "").strip())
+                m_key = m_nim.lower()
+                if self_nim_lower and m_key == self_nim_lower:
+                    self._send_json(403, {"error": "Anda tidak dapat menilai atau memberi komentar untuk diri sendiri."})
+                    return
+                if m_key not in expected_by_nim:
+                    self._send_json(400, {"error": f"Anggota dengan NIM '{m_nim}' tidak ditemukan pada daftar anggota yang dapat dinilai."})
+                    return
+                if m_key in seen_submitted_nims:
+                    self._send_json(400, {"error": f"Komentar untuk NIM '{m_nim}' dikirim lebih dari satu kali."})
+                    return
+                seen_submitted_nims.add(m_key)
+
+                m_comment = str(entry.get("comment") or "").strip()
+                target_member = expected_by_nim[m_key]
+                if len(m_comment) < 3:
+                    self._send_json(
+                        400,
+                        {"error": f"Komentar untuk {target_member['nama']} minimal 3 karakter."},
+                    )
+                    return
+                m_sent = analyze_sentiment_keywords(m_comment)
+                cleaned_member_reviews.append(
+                    {
+                        "member_name": target_member["nama"],
+                        "member_nim": target_member["nim"],
+                        "comment": m_comment,
+                        "sentiment": m_sent,
+                    }
+                )
+
+            if len(seen_submitted_nims) != len(expected_by_nim):
+                missing_names = [
+                    m["nama"] for key, m in expected_by_nim.items() if key not in seen_submitted_nims
+                ]
+                self._send_json(
+                    400,
+                    {
+                        "error": (
+                            "Semua anggota kelompok selain diri sendiri wajib diberi komentar: "
+                            + ", ".join(missing_names)
+                        )
+                    },
+                )
+                return
 
             _, _, before_badges, _ = self._load_visitor_badges_state(conn, user["id"])
             unlocked_before = {b["id"] for b in before_badges if b["unlocked"]}
 
             now = utc_now()
             try:
-                conn.execute(
+                inserted_review = conn.execute(
                     """
                     INSERT INTO reviews (
                         product_id, visitor_id, rating, comment,
                         pos_keywords_json, neg_keywords_json, pos_count, neg_count, created_at
                     )
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    RETURNING id
                     """,
                     (
                         product["id"],
@@ -2057,7 +2374,33 @@ class PameranHandler(BaseHTTPRequestHandler):
                         sentiment["neg_count"],
                         now,
                     ),
-                )
+                ).fetchone()
+                assert inserted_review is not None
+                review_id = int(inserted_review["id"])
+                for mr in cleaned_member_reviews:
+                    ms = mr["sentiment"]
+                    conn.execute(
+                        """
+                        INSERT INTO member_reviews (
+                            review_id, product_id, visitor_id, member_name, member_nim,
+                            comment, pos_keywords_json, neg_keywords_json, pos_count, neg_count, created_at
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        """,
+                        (
+                            review_id,
+                            product["id"],
+                            user["id"],
+                            mr["member_name"],
+                            mr["member_nim"],
+                            mr["comment"],
+                            json.dumps(ms["pos_keywords"], ensure_ascii=False),
+                            json.dumps(ms["neg_keywords"], ensure_ascii=False),
+                            ms["pos_count"],
+                            ms["neg_count"],
+                            now,
+                        ),
+                    )
             except UniqueViolation:
                 self._send_json(409, {"error": "Anda sudah menilai kelompok ini sebelumnya."})
                 return
@@ -2072,6 +2415,16 @@ class PameranHandler(BaseHTTPRequestHandler):
             {
                 "message": f"Terima kasih! Penilaian {rating}/10 bintang untuk {product['product_name']} tersimpan.",
                 "sentiment": sentiment,
+                "member_reviews": [
+                    {
+                        "member_name": mr["member_name"],
+                        "member_nim": mr["member_nim"],
+                        "comment": mr["comment"],
+                        "pos_keywords": mr["sentiment"]["pos_keywords"],
+                        "neg_keywords": mr["sentiment"]["neg_keywords"],
+                    }
+                    for mr in cleaned_member_reviews
+                ],
                 "newly_unlocked": newly_unlocked,
                 "badges": after_badges,
                 "total_points": total_points,
@@ -2320,6 +2673,9 @@ class PameranHandler(BaseHTTPRequestHandler):
                 """,
                 tuple(params) + (meta["page_size"], offset),
             ).fetchall()
+            member_reviews_map = _fetch_member_reviews_map(
+                conn, [int(r["id"]) for r in reviews]
+            )
 
             anon_reviews = [
                 {
@@ -2332,6 +2688,7 @@ class PameranHandler(BaseHTTPRequestHandler):
                     "comment": r["comment"],
                     "pos_keywords": json.loads(r.get("pos_keywords_json") or "[]"),
                     "neg_keywords": json.loads(r.get("neg_keywords_json") or "[]"),
+                    "member_reviews": member_reviews_map.get(int(r["id"]), []),
                     "created_at": to_iso(r["created_at"]),
                 }
                 for r in reviews
@@ -2356,8 +2713,9 @@ class PameranHandler(BaseHTTPRequestHandler):
                 """
                 SELECT
                     p.id, p.stand_code, p.url_slug, p.product_name, p.category,
-                    p.session_number, p.members, p.description, p.features,
-                    p.target_users, p.route_order, p.images_json, p.url_unlocked, p.created_at,
+                    p.session_number, p.members, p.members_json, p.description, p.features,
+                    p.target_users, p.route_order, p.images_json, p.url_unlocked,
+                    p.presentation_status, p.created_at,
                     COALESCE(ROUND(AVG(r.rating)::numeric, 2), 0.0)::double precision AS avg_rating,
                     COUNT(r.id) AS review_count
                 FROM products p
@@ -2369,10 +2727,12 @@ class PameranHandler(BaseHTTPRequestHandler):
                 (user["id"],),
             ).fetchall()
 
+            locked_classes = get_exhibition_settings(conn).get("locked_classes") or {}
             groups_list = []
             for g in groups_rows:
                 is_complete, missing_fields = _compute_group_completeness(g)
-                is_unlocked = bool(g.get("url_unlocked")) and is_complete
+                is_admin_locked = bool(locked_classes.get(g["category"], False))
+                is_unlocked = bool(g.get("url_unlocked")) and is_complete and not is_admin_locked
                 slug = g.get("url_slug") or g["stand_code"]
                 groups_list.append(
                     {
@@ -2382,6 +2742,7 @@ class PameranHandler(BaseHTTPRequestHandler):
                         "category": g["category"],
                         "session_number": int(g.get("session_number") or 1),
                         "members": g.get("members") or "",
+                        "members_list": _parse_members_json(g.get("members_json")),
                         "description": g.get("description") or "",
                         "features": g.get("features") or "",
                         "target_users": g.get("target_users") or "",
@@ -2389,7 +2750,17 @@ class PameranHandler(BaseHTTPRequestHandler):
                         "images": _parse_images_json(g.get("images_json")),
                         "is_profile_complete": is_complete,
                         "missing_fields": missing_fields,
+                        "admin_locked": is_admin_locked,
                         "url_unlocked": is_unlocked,
+                        "presentation_status": (
+                            "closed"
+                            if is_admin_locked
+                            else (
+                                "open"
+                                if is_unlocked
+                                else ("closed" if g.get("presentation_status") == "closed" else "pending")
+                            )
+                        ),
                         "url_slug": slug if is_unlocked else None,
                         "review_url_path": f"/r/{slug}" if is_unlocked else None,
                         "avg_rating": float(g["avg_rating"]),
@@ -2421,14 +2792,17 @@ class PameranHandler(BaseHTTPRequestHandler):
             return
 
         product_name = str(data.get("product_name", "")).strip()
-        members = str(data.get("members", "")).strip()
         description = str(data.get("description", "")).strip()
         if not product_name:
             self._send_json(400, {"error": "Judul presentasi wajib diisi."})
             return
-        if not members:
-            self._send_json(400, {"error": "Anggota kelompok wajib diisi."})
+
+        members_list, members, members_err = _normalize_members_payload(data.get("members_list"))
+        if members_err:
+            self._send_json(400, {"error": members_err})
             return
+        members_json_str = json.dumps(members_list, ensure_ascii=False)
+
         if not description:
             self._send_json(400, {"error": "Deskripsi singkat materi wajib diisi."})
             return
@@ -2473,16 +2847,17 @@ class PameranHandler(BaseHTTPRequestHandler):
             conn.execute(
                 """
                 UPDATE products
-                SET product_name = %s, members = %s, description = %s, images_json = %s
+                SET product_name = %s, members = %s, members_json = %s, description = %s, images_json = %s
                 WHERE id = %s AND owner_id = %s
                 """,
-                (product_name, members, description, images_json_str, group_id, user["id"]),
+                (product_name, members, members_json_str, description, images_json_str, group_id, user["id"]),
             )
         self._send_json(
             200,
             {
                 "message": f"Profil kelompok '{product_name}' berhasil disimpan dan siap dibagikan oleh PJ Kelas.",
                 "images": final_images,
+                "members_list": members_list,
                 "is_profile_complete": True,
                 "missing_fields": [],
             },
@@ -2499,8 +2874,9 @@ class PameranHandler(BaseHTTPRequestHandler):
                 SELECT
                     p.id, p.owner_id, u.username AS owner_username, u.nama AS owner_name,
                     p.stand_code, p.url_slug, p.product_name, p.category,
-                    p.session_number, p.members, p.description, p.features,
-                    p.target_users, p.route_order, p.images_json, p.url_unlocked, p.created_at
+                    p.session_number, p.members, p.members_json, p.description, p.features,
+                    p.target_users, p.route_order, p.images_json, p.url_unlocked,
+                    p.presentation_status, p.created_at
                 FROM products p
                 JOIN users u ON u.id = p.owner_id
                 WHERE p.category = %s
@@ -2508,6 +2884,12 @@ class PameranHandler(BaseHTTPRequestHandler):
                 """,
                 (assigned_class,),
             ).fetchall()
+
+            class_alerts = compute_class_schedule_alerts(conn)
+            schedule_alert = next(
+                (a for a in class_alerts if a["category"] == assigned_class),
+                None,
+            )
 
             session_counts = {"1": 0, "2": 0, "3": 0}
             groups_list = []
@@ -2537,6 +2919,11 @@ class PameranHandler(BaseHTTPRequestHandler):
                         "is_profile_complete": is_complete,
                         "missing_fields": missing_fields,
                         "url_unlocked": is_unlocked,
+                        "presentation_status": (
+                            "open"
+                            if is_unlocked
+                            else ("closed" if g.get("presentation_status") == "closed" else "pending")
+                        ),
                         "created_at": to_iso(g.get("created_at")),
                     }
                 )
@@ -2552,6 +2939,8 @@ class PameranHandler(BaseHTTPRequestHandler):
                 },
                 "groups": groups_list,
                 "session_counts": session_counts,
+                "schedule_alert": schedule_alert,
+                "admin_locked": bool(schedule_alert and schedule_alert.get("admin_locked")),
             },
         )
 
@@ -2725,12 +3114,34 @@ class PameranHandler(BaseHTTPRequestHandler):
                     )
                     label_msg = nama
                 else:
+                    raw_mlist = data.get("members_list")
+                    extra_sql = ""
+                    extra_params: tuple[Any, ...] = ()
+                    if isinstance(raw_mlist, list):
+                        m_list, m_disp, m_err = _normalize_members_payload(raw_mlist)
+                        if m_err:
+                            self._send_json(400, {"error": m_err})
+                            return
+                        members = m_disp
+                        extra_sql = ", members_json = %s"
+                        extra_params = (json.dumps(m_list, ensure_ascii=False),)
+                    elif members:
+                        parsed_pairs = [
+                            {"nama": m.group(1).strip(), "nim": re.sub(r"\s+", "", m.group(2).strip())}
+                            for m in re.finditer(r"([^,()]+?)\s*\(([^()]{3,})\)", members)
+                        ]
+                        if parsed_pairs:
+                            m_list, m_disp, m_err = _normalize_members_payload(parsed_pairs)
+                            if not m_err:
+                                members = m_disp
+                                extra_sql = ", members_json = %s"
+                                extra_params = (json.dumps(m_list, ensure_ascii=False),)
                     conn.execute(
-                        """
+                        f"""
                         UPDATE products
                         SET product_name = %s, category = %s, session_number = %s,
                             members = %s, description = %s, features = %s,
-                            target_users = %s, zone = %s, route_order = %s
+                            target_users = %s, zone = %s, route_order = %s{extra_sql}
                         WHERE id = %s
                         """,
                         (
@@ -2743,8 +3154,9 @@ class PameranHandler(BaseHTTPRequestHandler):
                             target_users,
                             f"Sesi {session_number}",
                             route_order,
-                            group_id,
-                        ),
+                        )
+                        + extra_params
+                        + (group_id,),
                     )
                     label_msg = product_name
 
@@ -2814,9 +3226,22 @@ class PameranHandler(BaseHTTPRequestHandler):
         assigned_class = _normalize_category(user.get("assigned_class") or "Kelas A")
 
         with get_conn() as conn:
+            locked_classes = get_exhibition_settings(conn).get("locked_classes") or {}
+            if bool(locked_classes.get(assigned_class, False)):
+                self._send_json(
+                    403,
+                    {
+                        "error": (
+                            f"Penilaian {assigned_class} telah dikunci final oleh Admin "
+                            "dan tidak dapat dibuka atau diubah oleh PJ Kelas."
+                        )
+                    },
+                )
+                return
+
             group_row = conn.execute(
                 """
-                SELECT id, product_name, members, description, images_json
+                SELECT id, product_name, members, members_json, description, images_json
                 FROM products
                 WHERE id = %s AND category = %s
                 """,
@@ -2841,16 +3266,142 @@ class PameranHandler(BaseHTTPRequestHandler):
                     return
 
             conn.execute(
-                "UPDATE products SET url_unlocked = %s WHERE id = %s",
-                (unlock, group_id),
+                "UPDATE products SET url_unlocked = %s, presentation_status = %s WHERE id = %s",
+                (unlock, "open" if unlock else "closed", group_id),
             )
 
         msg = (
             "Akses link berhasil dibuka untuk kelompok."
             if unlock
-            else "Akses link untuk kelompok berhasil dikunci kembali."
+            else "Penilaian untuk kelompok ini berhasil ditutup."
         )
-        self._send_json(200, {"id": group_id, "url_unlocked": unlock, "message": msg})
+        self._send_json(
+            200,
+            {
+                "id": group_id,
+                "url_unlocked": unlock,
+                "presentation_status": "open" if unlock else "closed",
+                "message": msg,
+            },
+        )
+
+    def _apply_class_link_action(
+        self, target_class: str, action: str, is_admin: bool = False
+    ) -> tuple[int, dict[str, Any]]:
+        """Open all complete groups, close/lock class, or release Admin final lock."""
+        norm_class = _normalize_category(target_class)
+        with get_conn() as conn:
+            settings = get_exhibition_settings(conn)
+            locked_classes = dict(settings.get("locked_classes") or {})
+            is_currently_locked = bool(locked_classes.get(norm_class, False))
+
+            if not is_admin and is_currently_locked:
+                return 403, {
+                    "error": (
+                        f"Penilaian {norm_class} telah dikunci final oleh Admin "
+                        "dan tidak dapat dibuka oleh PJ Kelas."
+                    )
+                }
+
+            if action == "unlock_admin":
+                if not is_admin:
+                    return 403, {"error": "Hanya Admin yang dapat membuka kunci final kelas."}
+                locked_classes[norm_class] = False
+                conn.execute(
+                    "UPDATE exhibition_settings SET locked_classes_json = %s, updated_at = %s WHERE id = 1",
+                    (json.dumps(normalize_locked_classes(locked_classes), ensure_ascii=False), utc_now()),
+                )
+                alerts = compute_class_schedule_alerts(conn)
+                return 200, {
+                    "message": f"Kunci final Admin untuk {norm_class} telah dilepas. PJ Kelas / Admin kini dapat membuka kelompok bila diperlukan.",
+                    "class_alerts": alerts,
+                }
+
+            rows = conn.execute(
+                """
+                SELECT id, product_name, members, members_json, description, images_json,
+                       url_unlocked, presentation_status
+                FROM products
+                WHERE category = %s
+                """,
+                (norm_class,),
+            ).fetchall()
+
+            if action == "open_ready":
+                if is_currently_locked:
+                    return 400, {
+                        "error": f"{norm_class} masih dikunci final oleh Admin. Klik 'Buka Kunci Admin' terlebih dahulu."
+                    }
+                opened = 0
+                skipped_incomplete = 0
+                for row in rows:
+                    is_complete, _ = _compute_group_completeness(row)
+                    if not is_complete:
+                        skipped_incomplete += 1
+                        continue
+                    if not bool(row.get("url_unlocked")) or row.get("presentation_status") != "open":
+                        conn.execute(
+                            "UPDATE products SET url_unlocked = TRUE, presentation_status = 'open' WHERE id = %s",
+                            (row["id"],),
+                        )
+                        opened += 1
+                msg = (
+                    f"{opened} kelompok di {norm_class} berhasil dibuka akses penilaiannya."
+                    if opened
+                    else f"Semua kelompok lengkap di {norm_class} sudah dalam kondisi terbuka."
+                )
+                if skipped_incomplete:
+                    msg += f" ({skipped_incomplete} kelompok dilewati karena profil belum lengkap.)"
+                alerts = compute_class_schedule_alerts(conn)
+                return 200, {"message": msg, "updated_count": opened, "skipped_incomplete": skipped_incomplete, "class_alerts": alerts}
+
+            if action == "close_all":
+                closed = 0
+                for row in rows:
+                    if bool(row.get("url_unlocked")) or row.get("presentation_status") != "closed":
+                        conn.execute(
+                            "UPDATE products SET url_unlocked = FALSE, presentation_status = 'closed' WHERE id = %s",
+                            (row["id"],),
+                        )
+                        closed += 1
+                if is_admin:
+                    locked_classes[norm_class] = True
+                    conn.execute(
+                        "UPDATE exhibition_settings SET locked_classes_json = %s, updated_at = %s WHERE id = 1",
+                        (json.dumps(normalize_locked_classes(locked_classes), ensure_ascii=False), utc_now()),
+                    )
+                    msg = f"Penilaian {norm_class} ditutup dan dikunci final oleh Admin ({closed} kelompok diperbarui)."
+                else:
+                    msg = (
+                        f"Penilaian {closed} kelompok di {norm_class} berhasil ditutup."
+                        if closed
+                        else f"Tidak ada kelompok di {norm_class} yang sedang terbuka."
+                    )
+                alerts = compute_class_schedule_alerts(conn)
+                return 200, {"message": msg, "updated_count": closed, "class_alerts": alerts}
+
+        return 400, {"error": "Aksi tidak valid."}
+
+    def _handle_pj_class_link_access(self, user: dict[str, Any]) -> None:
+        body = self._read_json_body()
+        if body is None:
+            return
+        action = str(body.get("action") or "").strip().lower()
+        assigned_class = _normalize_category(str(user.get("assigned_class") or "Kelas A"))
+        status_code, payload = self._apply_class_link_action(assigned_class, action, is_admin=False)
+        self._send_json(status_code, payload)
+
+    def _handle_admin_class_link_access(self) -> None:
+        body = self._read_json_body()
+        if body is None:
+            return
+        raw_class = str(body.get("category") or "").strip()
+        action = str(body.get("action") or "").strip().lower()
+        if not raw_class:
+            self._send_json(400, {"error": "Kelas target wajib diisi."})
+            return
+        status_code, payload = self._apply_class_link_action(raw_class, action, is_admin=True)
+        self._send_json(status_code, payload)
 
     def _handle_owner_qr(self, user: dict[str, Any], base_url: str, download: bool) -> None:
         self._send_json(403, {"error": "Tautan dan QR kelompok hanya dapat diakses oleh PJ Kelas."})
@@ -2928,6 +3479,7 @@ class PameranHandler(BaseHTTPRequestHandler):
                 p.category,
                 p.session_number,
                 p.members,
+                p.members_json,
                 p.description,
                 p.features,
                 p.user_limit,
@@ -2960,6 +3512,7 @@ class PameranHandler(BaseHTTPRequestHandler):
                     "url_slug": s.get("url_slug") or s["stand_code"],
                     "review_url_path": f"/r/{s.get('url_slug') or s['stand_code']}",
                     "session_number": int(s.get("session_number") or 1),
+                    "members_list": _parse_members_json(s.get("members_json")),
                     "images": _parse_images_json(s.get("images_json")),
                     "is_profile_complete": is_complete,
                     "missing_fields": missing_fields,
@@ -3064,11 +3617,15 @@ class PameranHandler(BaseHTTPRequestHandler):
             """,
             tuple(params) + (meta["page_size"], offset),
         ).fetchall()
+        member_reviews_map = _fetch_member_reviews_map(
+            conn, [int(r["id"]) for r in rows]
+        )
         items = [
             {
                 **r,
                 "pos_keywords": json.loads(r.get("pos_keywords_json") or "[]"),
                 "neg_keywords": json.loads(r.get("neg_keywords_json") or "[]"),
+                "member_reviews": member_reviews_map.get(int(r["id"]), []),
                 "created_at": to_iso(r["created_at"]),
             }
             for r in rows
@@ -3092,6 +3649,173 @@ class PameranHandler(BaseHTTPRequestHandler):
         with get_conn() as conn:
             items, meta = self._query_admin_reviews(conn, page, page_size, q)
         self._send_json(200, {"items": items, "pagination": meta})
+
+    def _handle_admin_reviews_export(self, query: dict[str, list[str]]) -> None:
+        """Export all group reviews and per-member comments as XLSX (multi-sheet) or CSV."""
+        fmt = (query.get("format", ["xlsx"])[0] or "xlsx").strip().lower()
+        if fmt not in ("xlsx", "csv"):
+            fmt = "xlsx"
+
+        with get_conn() as conn:
+            rows = conn.execute(
+                """
+                SELECT
+                    r.id,
+                    r.rating,
+                    r.comment,
+                    r.pos_keywords_json,
+                    r.neg_keywords_json,
+                    r.created_at,
+                    p.stand_code,
+                    p.product_name,
+                    p.category,
+                    u_own.nama AS owner_name,
+                    u_vis.nama AS visitor_name,
+                    u_vis.nim AS visitor_nim,
+                    u_vis.fakultas AS visitor_fakultas,
+                    u_vis.prodi AS visitor_prodi
+                FROM reviews r
+                JOIN products p ON p.id = r.product_id
+                JOIN users u_own ON u_own.id = p.owner_id
+                JOIN users u_vis ON u_vis.id = r.visitor_id
+                ORDER BY p.category ASC, u_own.nama ASC, r.created_at DESC
+                """
+            ).fetchall()
+            member_reviews_map = _fetch_member_reviews_map(
+                conn, [int(r["id"]) for r in rows]
+            )
+
+        def _fmt_wib(val: Any) -> str:
+            if not val:
+                return ""
+            try:
+                return parse_dt(val).astimezone(WIB).strftime("%Y-%m-%d %H:%M:%S WIB")
+            except Exception:
+                return str(val)
+
+        group_headers = [
+            "No",
+            "Kelompok",
+            "Judul Presentasi",
+            "Kelas",
+            "Nama Penilai",
+            "NIM / Email Penilai",
+            "Fakultas / Tipe",
+            "Prodi / Pekerjaan",
+            "Rating (1-10)",
+            "Ulasan Kelompok",
+            "Keyword Positif",
+            "Keyword Negatif",
+            "Komentar Per Anggota",
+            "Waktu",
+        ]
+        group_rows: list[list[Any]] = []
+        member_rows: list[list[Any]] = []
+
+        for idx, r in enumerate(rows, start=1):
+            rid = int(r["id"])
+            pos_kws = ", ".join(json.loads(r.get("pos_keywords_json") or "[]"))
+            neg_kws = ", ".join(json.loads(r.get("neg_keywords_json") or "[]"))
+            m_list = member_reviews_map.get(rid, [])
+            m_summary = " | ".join(
+                f"{m['member_name']} ({m['member_nim']}): {m['comment']}" for m in m_list
+            )
+            waktu_str = _fmt_wib(r.get("created_at"))
+            group_label = r.get("owner_name") or r["stand_code"]
+            group_rows.append(
+                [
+                    idx,
+                    group_label,
+                    r.get("product_name") or "",
+                    r.get("category") or "",
+                    r.get("visitor_name") or "",
+                    r.get("visitor_nim") or "",
+                    r.get("visitor_fakultas") or "",
+                    r.get("visitor_prodi") or "",
+                    int(r["rating"]),
+                    r.get("comment") or "",
+                    pos_kws,
+                    neg_kws,
+                    m_summary,
+                    waktu_str,
+                ]
+            )
+            for m in m_list:
+                member_rows.append(
+                    [
+                        len(member_rows) + 1,
+                        group_label,
+                        r.get("product_name") or "",
+                        r.get("category") or "",
+                        m["member_name"],
+                        m["member_nim"],
+                        r.get("visitor_name") or "",
+                        r.get("visitor_nim") or "",
+                        int(r["rating"]),
+                        m["comment"],
+                        ", ".join(m.get("pos_keywords") or []),
+                        ", ".join(m.get("neg_keywords") or []),
+                        waktu_str,
+                    ]
+                )
+
+        stamp = wib_now().strftime("%Y%m%d-%H%M")
+        if fmt == "csv":
+            buf = io.StringIO()
+            writer = csv.writer(buf)
+            writer.writerow(group_headers)
+            for row in group_rows:
+                writer.writerow(row)
+            csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
+            self._send_bytes(
+                200,
+                csv_bytes,
+                "text/csv; charset=utf-8",
+                [("Content-Disposition", f'attachment; filename="hasil-semua-review-{stamp}.csv"')],
+            )
+            return
+
+        wb = Workbook()
+        bold_font = Font(bold=True)
+
+        ws_group = wb.active
+        ws_group.title = "Review Kelompok"
+        ws_group.append(group_headers)
+        for cell in ws_group[1]:
+            cell.font = bold_font
+        for row in group_rows:
+            ws_group.append(row)
+
+        ws_member = wb.create_sheet("Komentar Per Anggota")
+        member_headers = [
+            "No",
+            "Kelompok",
+            "Judul Presentasi",
+            "Kelas",
+            "Anggota Dinilai",
+            "NIM Anggota",
+            "Nama Penilai",
+            "NIM Penilai",
+            "Rating Kelompok",
+            "Komentar Untuk Anggota",
+            "Keyword Positif",
+            "Keyword Negatif",
+            "Waktu",
+        ]
+        ws_member.append(member_headers)
+        for cell in ws_member[1]:
+            cell.font = bold_font
+        for row in member_rows:
+            ws_member.append(row)
+
+        out_buf = io.BytesIO()
+        wb.save(out_buf)
+        self._send_bytes(
+            200,
+            out_buf.getvalue(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            [("Content-Disposition", f'attachment; filename="hasil-semua-review-{stamp}.xlsx"')],
+        )
 
     def _handle_admin_overview(
         self, user: dict[str, Any], query: dict[str, list[str]] | None = None
@@ -3135,6 +3859,7 @@ class PameranHandler(BaseHTTPRequestHandler):
             ).fetchone()
 
             settings = get_exhibition_settings(conn)
+            class_alerts = compute_class_schedule_alerts(conn, settings.get("class_schedules"))
             order_rows = conn.execute(
                 """
                 SELECT category, session_number, COALESCE(MAX(route_order), 0) + 1 AS next_order
@@ -3155,6 +3880,7 @@ class PameranHandler(BaseHTTPRequestHandler):
                 "current_user": user,
                 "summary": dict(summary_row) if summary_row else {},
                 "settings": {**settings, "is_open": is_open, "message": schedule_msg},
+                "class_alerts": class_alerts,
                 "next_orders": next_orders,
                 "stands": stands,
                 "stands_pagination": stands_meta,
@@ -3248,6 +3974,15 @@ class PameranHandler(BaseHTTPRequestHandler):
         category = _normalize_category(str(data.get("category", "Kelas A")))
         session_number = _normalize_session_number(data.get("session_number", 1))
         members = str(data.get("members", "")).strip()
+        members_json_str = "[]"
+        raw_mlist = data.get("members_list")
+        if isinstance(raw_mlist, list) and raw_mlist:
+            cleaned_m, disp_m, m_err = _normalize_members_payload(raw_mlist)
+            if m_err:
+                self._send_json(400, {"error": m_err})
+                return
+            members = disp_m
+            members_json_str = json.dumps(cleaned_m, ensure_ascii=False)
         description = str(data.get("description", "")).strip() or "Presentasi pembelajaran online."
         features = str(data.get("features", "")).strip()
         user_limit = str(data.get("user_limit", "")).strip()
@@ -3294,10 +4029,10 @@ class PameranHandler(BaseHTTPRequestHandler):
                     """
                     INSERT INTO products (
                         owner_id, stand_code, url_slug, product_name, category, session_number,
-                        members, description, features, user_limit, target_users,
+                        members, members_json, description, features, user_limit, target_users,
                         zone, route_order, badge_name, badge_icon, created_at
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
                         owner_id,
@@ -3307,6 +4042,7 @@ class PameranHandler(BaseHTTPRequestHandler):
                         category,
                         session_number,
                         members,
+                        members_json_str,
                         description,
                         features,
                         user_limit,
@@ -3789,17 +4525,62 @@ class PameranHandler(BaseHTTPRequestHandler):
             self._send_json(400, {"error": "Format jam harus HH:MM (contoh: 08:00 dan 17:00)."})
             return
 
+        raw_class_scheds = data.get("class_schedules")
+        if raw_class_scheds is not None:
+            if not isinstance(raw_class_scheds, dict):
+                self._send_json(400, {"error": "Format jadwal per kelas tidak valid."})
+                return
+            for cls_name, entry in raw_class_scheds.items():
+                if not isinstance(entry, dict):
+                    self._send_json(400, {"error": f"Jadwal untuk {cls_name} tidak valid."})
+                    return
+                for key_t in ("present_start", "present_end", "close_reminder"):
+                    val_t = str(entry.get(key_t) or "").strip()
+                    if val_t and not _TIME_RE.match(val_t):
+                        self._send_json(400, {"error": f"Format jam {cls_name} harus HH:MM."})
+                        return
+
         with get_conn() as conn:
-            conn.execute(
-                """
-                UPDATE exhibition_settings
-                SET enforce_schedule = %s, require_dynamic_qr = %s, start_time = %s, end_time = %s,
-                    queue_burst_limit = %s, queue_window_seconds = %s, updated_at = %s
-                WHERE id = 1
-                """,
-                (enforce_schedule, require_dynamic_qr, start_time, end_time, queue_burst_limit, queue_window_seconds, utc_now()),
-            )
+            if raw_class_scheds is not None:
+                norm_scheds = normalize_class_schedules(raw_class_scheds)
+                conn.execute(
+                    """
+                    UPDATE exhibition_settings
+                    SET enforce_schedule = %s, require_dynamic_qr = %s, start_time = %s, end_time = %s,
+                        queue_burst_limit = %s, queue_window_seconds = %s, class_schedules_json = %s, updated_at = %s
+                    WHERE id = 1
+                    """,
+                    (
+                        enforce_schedule,
+                        require_dynamic_qr,
+                        start_time,
+                        end_time,
+                        queue_burst_limit,
+                        queue_window_seconds,
+                        json.dumps(norm_scheds, ensure_ascii=False),
+                        utc_now(),
+                    ),
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE exhibition_settings
+                    SET enforce_schedule = %s, require_dynamic_qr = %s, start_time = %s, end_time = %s,
+                        queue_burst_limit = %s, queue_window_seconds = %s, updated_at = %s
+                    WHERE id = 1
+                    """,
+                    (
+                        enforce_schedule,
+                        require_dynamic_qr,
+                        start_time,
+                        end_time,
+                        queue_burst_limit,
+                        queue_window_seconds,
+                        utc_now(),
+                    ),
+                )
             updated = get_exhibition_settings(conn)
+            class_alerts = compute_class_schedule_alerts(conn, updated.get("class_schedules"))
 
         is_open, msg = check_exhibition_open(updated)
         self._send_json(
@@ -3807,6 +4588,42 @@ class PameranHandler(BaseHTTPRequestHandler):
             {
                 "message": "Pengaturan jadwal & antrian pameran berhasil disimpan.",
                 "settings": {**updated, "is_open": is_open, "message": msg},
+                "class_alerts": class_alerts,
+            },
+        )
+
+    def _handle_admin_update_site_config(self) -> None:
+        data = self._read_json_body()
+        if data is None:
+            return
+        event_subtitle = str(data.get("event_subtitle") or "").strip()
+        if not event_subtitle:
+            self._send_json(400, {"error": "Nama event wajib diisi."})
+            return
+
+        with get_conn() as conn:
+            current_cfg = get_exhibition_settings(conn).get("site_config") or DEFAULT_SITE_CONFIG
+            merged_payload = {
+                **current_cfg,
+                **{k: v for k, v in data.items() if v is not None and v != ""},
+                "event_subtitle": event_subtitle,
+            }
+            norm_cfg = normalize_site_config(merged_payload)
+            conn.execute(
+                """
+                UPDATE exhibition_settings
+                SET site_config_json = %s, updated_at = %s
+                WHERE id = 1
+                """,
+                (json.dumps(norm_cfg, ensure_ascii=False), utc_now()),
+            )
+            updated = get_exhibition_settings(conn)
+
+        self._send_json(
+            200,
+            {
+                "message": "Nama event berhasil disimpan.",
+                "site_config": updated.get("site_config") or norm_cfg,
             },
         )
 

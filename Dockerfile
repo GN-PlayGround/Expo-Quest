@@ -16,7 +16,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py db.py qr.py ranking.py ./
 COPY static ./static
 
-RUN mkdir -p /app/uploads/avatars
+RUN mkdir -p /app/uploads/avatars /app/uploads/groups
 
 EXPOSE 8080
 

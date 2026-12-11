@@ -1,18 +1,20 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dashboard Admin — ExpoQuest</title>
-  <link rel="stylesheet" href="/css/style.css?v=12" />
+  <link rel="stylesheet" href="/css/style.css?v=19" />
 </head>
+
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
         <div class="brand-logo">EQ</div>
         <div>
-          <div>Dashboard Super Admin &amp; Pimpinan</div>
+          <div data-page-heading>Dashboard Super Admin &amp; Pimpinan</div>
           <div class="muted" id="admin-identity">Memuat sesi...</div>
         </div>
       </div>
@@ -49,79 +51,166 @@
     <!-- LIVE TRANSPARENT RANKING (No 1-hour delay for Admin & Dosen) -->
     <section class="card" id="live-leaderboard-card"></section>
 
-    <!-- Pengaturan Jam Pameran & Antrian + Import Excel (Admin Only) -->
-    <div class="grid-2 admin-only" id="admin-controls-row">
-      <section class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">Jadwal Streaming &amp; Antrian Masuk</h2>
-            <p class="card-subtitle" id="schedule-status-text">Atur jam buka/tutup akses (WIB) untuk mahasiswa &amp; kelompok.</p>
-          </div>
+    <!-- Kontrol Penilaian Live Per Kelas (Full-width 3 kolom) -->
+    <section class="card" id="admin-class-control-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Kontrol Penilaian Live Per Kelas</h2>
+          <p class="card-subtitle">Pantau jumlah kelompok terbuka/ditutup dan buka atau tutup penilaian seluruh kelas
+            dalam 1 klik.</p>
         </div>
-        <form id="form-settings">
-          <div class="form-group" style="display:flex; align-items:center; gap:8px;">
-            <input id="set-enforce" type="checkbox" style="width:auto;" />
-            <label for="set-enforce" style="margin:0;">Aktifkan pembatasan jam login mahasiswa &amp; akses kelompok</label>
-          </div>
-          <div class="profile-kv" style="margin-bottom: 12px;">
-            <strong>Mode Tautan Statis Aktif:</strong> Penilaian menggunakan 16 URL unik statis per kelompok (tanpa QR Code).
-          </div>
-          <div class="grid-2">
-            <div class="form-group">
-              <label for="set-start">Jam Mulai (WIB)</label>
-              <input id="set-start" type="text" value="08:00" placeholder="08:00" required />
-            </div>
-            <div class="form-group">
-              <label for="set-end">Jam Berakhir (WIB)</label>
-              <input id="set-end" type="text" value="17:00" placeholder="17:00" required />
-            </div>
-          </div>
-          <div class="grid-2">
-            <div class="form-group">
-              <label for="set-burst">Batas Login Sebelum Antrian</label>
-              <input id="set-burst" type="text" value="5" required />
-            </div>
-            <div class="form-group">
-              <label for="set-window">Jendela Waktu Antrian (detik)</label>
-              <input id="set-window" type="text" value="10" required />
-            </div>
-          </div>
-          <button type="submit" class="btn btn-primary" style="width: 100%;">Simpan Pengaturan Jam &amp; Antrian</button>
-        </form>
-      </section>
+      </div>
+      <div id="admin-class-alerts" class="grid-3"></div>
+    </section>
 
-      <section class="card">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">Import Akun &amp; Kelompok Massal (Excel / CSV)</h2>
-            <p class="card-subtitle">Buat akun <strong>PJ Kelas</strong>, <strong>Kelompok</strong> (<code>owner</code>), dan <strong>Dosen</strong> sekaligus dari 1 file (.xlsx / .csv).</p>
-          </div>
+    <!-- Daftar Semua Kelompok (Full Width agar tabel lega & rapi) -->
+    <section class="card" id="stands-list-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Daftar Seluruh Kelompok (Kelas A, B, C)</h2>
+          <p class="card-subtitle">Pantau profil kelompok, URL unik statis, sentimen (+ / -), dan rating live.</p>
         </div>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
-          <a href="/api/admin/excel-template" class="btn btn-secondary btn-sm">Download Template Excel (.xlsx)</a>
-          <a href="/api/admin/csv-template" class="btn btn-secondary btn-sm">Download Template CSV (.csv)</a>
-        </div>
-        <div class="profile-kv" style="margin-bottom: 12px;">
-          <strong>Format Kolom:</strong> <code>jenis_akun</code> (<code>pj_kelas</code> / <code>kelompok</code> / <code>dosen</code>), <code>username</code>, <code>password</code>, <code>nama</code>, <code>nip</code> (untuk dosen), <code>kode_kelompok</code> &amp; <code>judul_presentasi</code> (untuk kelompok), <code>kelas</code> (<code>Kelas A</code>/<code>B</code>/<code>C</code>), <code>sesi</code> (<code>1</code>/<code>2</code>/<code>3</code>), <code>anggota</code>, <code>deskripsi</code>, <code>fitur_aplikasi</code>, <code>pengguna_sasaran</code>, <code>urutan_tampil</code>.
-        </div>
-        <form id="form-import-excel">
-          <div class="form-group">
-            <label for="excel-file">Pilih File Akun (.xlsx atau .csv)</label>
-            <input id="excel-file" type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required />
-          </div>
-          <button type="submit" class="btn btn-success" id="btn-import-excel" style="width: 100%;">Import Akun Massal dari File</button>
-        </form>
-        <div id="excel-import-result" class="muted" style="margin-top: 10px;"></div>
-      </section>
-    </div>
+      </div>
+      <div class="list-toolbar">
+        <input type="search" id="search-stands" placeholder="Cari nama kelompok, judul, kelas, atau akun..."
+          aria-label="Cari kelompok" />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Judul Presentasi &amp; Profil</th>
+              <th>Nama Kelompok &amp; Akun</th>
+              <th>Statistik Live</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="admin-stands-tbody"></tbody>
+        </table>
+      </div>
+      <div id="stands-pagination"></div>
+    </section>
 
-    <div class="grid-2">
+    <!-- Pengaturan Nama Event (Admin Only, Compact Full Width) -->
+    <section class="card admin-only" id="site-config-card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Pengaturan Nama Event</h2>
+          <p class="card-subtitle">Teks ini tampil sebagai nama event pada header halaman utama &amp; halaman terkait.
+          </p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="resetSiteConfigDefaults()">Reset
+          Default</button>
+      </div>
+      <form id="form-site-config" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: end;">
+        <div class="form-group" style="flex: 1 1 280px; margin-bottom: 0;">
+          <label for="cfg-event-subtitle">Nama Event</label>
+          <input id="cfg-event-subtitle" type="text" required value="Presentasi Streaming SI UINSA"
+            placeholder="Contoh: Presentasi Streaming SI UINSA" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="flex-shrink: 0;">Simpan Nama Event</button>
+      </form>
+    </section>
+
+    <!-- Pengaturan Jam Pameran & Antrian (Full Width 2 Kolom Seimbang, Admin Only) -->
+    <section class="card admin-only" id="admin-controls-row">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Jadwal Streaming &amp; Antrian Masuk</h2>
+          <p class="card-subtitle" id="schedule-status-text">Atur jam buka/tutup akses (WIB) untuk mahasiswa &amp;
+            kelompok.</p>
+        </div>
+      </div>
+      <form id="form-settings">
+        <div class="grid-2">
+          <div>
+            <div class="form-group" style="display:flex; align-items:center; gap:8px;">
+              <input id="set-enforce" type="checkbox" style="width:auto;" />
+              <label for="set-enforce" style="margin:0;">Aktifkan pembatasan jam login mahasiswa &amp; akses
+                kelompok</label>
+            </div>
+            <div class="profile-kv" style="margin-bottom: 12px;">
+              <strong>Mode Tautan Statis Aktif:</strong> Penilaian menggunakan URL unik statis per kelompok (tanpa QR
+              Code).
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="set-start">Jam Mulai (WIB)</label>
+                <input id="set-start" type="text" value="08:00" placeholder="08:00" required />
+              </div>
+              <div class="form-group">
+                <label for="set-end">Jam Berakhir (WIB)</label>
+                <input id="set-end" type="text" value="17:00" placeholder="17:00" required />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="set-burst">Batas Login Sebelum Antrian</label>
+                <input id="set-burst" type="text" value="5" required />
+              </div>
+              <div class="form-group">
+                <label for="set-window">Jendela Waktu Antrian (detik)</label>
+                <input id="set-window" type="text" value="10" required />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <strong style="display:block; margin-bottom:4px;">Jadwal Target &amp; Pengingat Tutup Per Kelas
+              (WIB)</strong>
+            <div class="muted" style="margin-bottom:10px;">Jika presentasi molor, sistem tidak memblokir paksa melainkan
+              memberi pengingat ke PJ Kelas &amp; Admin setelah jam target tutup.</div>
+            <div style="display:grid; gap:8px;">
+              <div class="sched-class-row sched-class-head">
+                <span class="sched-head-spacer">Kelas</span>
+                <span>Mulai Presentasi</span>
+                <span>Selesai Presentasi</span>
+                <span>Target Tutup Review</span>
+              </div>
+              <div class="sched-class-row">
+                <strong>Kelas C</strong>
+                <select id="sched-c-start" class="sched-time-select" data-default="08:00"
+                  title="Jam Mulai Presentasi Kelas C" aria-label="Mulai Presentasi Kelas C"></select>
+                <select id="sched-c-end" class="sched-time-select" data-default="10:00"
+                  title="Jam Selesai Presentasi Kelas C" aria-label="Selesai Presentasi Kelas C"></select>
+                <select id="sched-c-close" class="sched-time-select" data-default="12:00"
+                  title="Target Pengingat Tutup Review Kelas C" aria-label="Target Tutup Review Kelas C"></select>
+              </div>
+              <div class="sched-class-row">
+                <strong>Kelas B</strong>
+                <select id="sched-b-start" class="sched-time-select" data-default="12:00"
+                  title="Jam Mulai Presentasi Kelas B" aria-label="Mulai Presentasi Kelas B"></select>
+                <select id="sched-b-end" class="sched-time-select" data-default="13:30"
+                  title="Jam Selesai Presentasi Kelas B" aria-label="Selesai Presentasi Kelas B"></select>
+                <select id="sched-b-close" class="sched-time-select" data-default="14:00"
+                  title="Target Pengingat Tutup Review Kelas B" aria-label="Target Tutup Review Kelas B"></select>
+              </div>
+              <div class="sched-class-row">
+                <strong>Kelas A</strong>
+                <select id="sched-a-start" class="sched-time-select" data-default="14:00"
+                  title="Jam Mulai Presentasi Kelas A" aria-label="Mulai Presentasi Kelas A"></select>
+                <select id="sched-a-end" class="sched-time-select" data-default="16:00"
+                  title="Jam Selesai Presentasi Kelas A" aria-label="Selesai Presentasi Kelas A"></select>
+                <select id="sched-a-close" class="sched-time-select" data-default="16:00"
+                  title="Target Pengingat Tutup Review Kelas A" aria-label="Target Tutup Review Kelas A"></select>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 8px;">Simpan Pengaturan Jam &amp;
+          Antrian</button>
+      </form>
+    </section>
+
+    <!-- Tambah Akun + Import Massal (Balanced 2 kolom, Admin Only) -->
+    <div class="grid-2 admin-only">
       <!-- Tambah Akun PJ Kelas / Kelompok / Dosen (Admin Only) -->
-      <section class="card admin-only" id="admin-add-card">
+      <section class="card" id="admin-add-card">
         <div class="card-header">
           <div>
             <h2 class="card-title">Tambah Akun PJ Kelas / Kelompok / Dosen</h2>
-            <p class="card-subtitle">Admin membuat akun <strong>PJ Kelas</strong> (per kelas) atau langsung membuat akun <strong>Kelompok</strong> &amp; <strong>Dosen</strong>.</p>
+            <p class="card-subtitle">Admin membuat akun <strong>PJ Kelas</strong> (per kelas) atau langsung membuat akun
+              <strong>Kelompok</strong> &amp; <strong>Dosen</strong>.</p>
           </div>
         </div>
 
@@ -186,17 +275,20 @@
               </div>
             </div>
 
-            <div class="grid-2">
-              <div class="form-group">
-                <label for="own-product">Judul Presentasi</label>
-                <input id="own-product" type="text" placeholder="Contoh: Sistem Monitoring Belajar Adaptif" />
-              </div>
-              <div class="form-group">
-                <label for="own-members">Anggota Kelompok</label>
-                <input id="own-members" type="text" placeholder="Nama anggota dipisah koma" />
-              </div>
+            <div class="form-group">
+              <label for="own-product">Judul Presentasi</label>
+              <input id="own-product" type="text" placeholder="Contoh: Sistem Monitoring Belajar Adaptif" />
             </div>
 
+            <div class="form-group">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                <label style="margin:0;">Anggota Kelompok (Nama &amp; NIM)</label>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-own-add-member">+ Tambah Anggota</button>
+              </div>
+              <div id="own-members-rows"></div>
+            </div>
+
+            <!--
             <div class="grid-2">
               <div class="form-group">
                 <label for="own-session">Sesi Streaming</label>
@@ -227,6 +319,7 @@
               <label for="own-features">Poin / Fitur Utama</label>
               <input id="own-features" type="text" placeholder="Contoh: Dashboard analitik, Laporan otomatis" />
             </div>
+            -->
 
             <div class="form-group">
               <label for="own-desc">Deskripsi Presentasi</label>
@@ -238,31 +331,36 @@
         </form>
       </section>
 
-      <!-- Daftar Semua Kelompok -->
-      <section class="card" id="stands-list-card">
+      <section class="card">
         <div class="card-header">
           <div>
-            <h2 class="card-title">Daftar Seluruh Kelompok (Kelas A, B, C)</h2>
-            <p class="card-subtitle">Pantau profil kelompok, URL unik statis, sentimen (+ / -), dan rating live.</p>
+            <h2 class="card-title">Import Akun &amp; Kelompok Massal (Excel / CSV)</h2>
+            <p class="card-subtitle">Buat akun <strong>PJ Kelas</strong>, <strong>Kelompok</strong>
+              (<code>owner</code>), dan <strong>Dosen</strong> sekaligus dari 1 file (.xlsx / .csv).</p>
           </div>
         </div>
-        <div class="list-toolbar">
-          <input type="search" id="search-stands" placeholder="Cari kode kelompok, judul, kelas, atau PJ..." aria-label="Cari kelompok" />
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+          <a href="/api/admin/excel-template" class="btn btn-secondary btn-sm">Download Template Excel (.xlsx)</a>
+          <a href="/api/admin/csv-template" class="btn btn-secondary btn-sm">Download Template CSV (.csv)</a>
         </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Judul Presentasi &amp; Profil</th>
-                <th>Nama Kelompok &amp; Akun</th>
-                <th>Statistik Live</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
-            <tbody id="admin-stands-tbody"></tbody>
-          </table>
+        <div class="profile-kv" style="margin-bottom: 12px;">
+          <strong>Format Kolom:</strong> <code>jenis_akun</code> (<code>pj_kelas</code> / <code>kelompok</code> /
+          <code>dosen</code>), <code>username</code>, <code>password</code>, <code>nama</code>, <code>nip</code> (untuk
+          dosen), <code>kode_kelompok</code> &amp; <code>judul_presentasi</code> (untuk kelompok), <code>kelas</code>
+          (<code>Kelas A</code>/<code>B</code>/<code>C</code>), <code>sesi</code>
+          (<code>1</code>/<code>2</code>/<code>3</code>), <code>anggota</code>, <code>deskripsi</code>,
+          <code>fitur_aplikasi</code>, <code>pengguna_sasaran</code>, <code>urutan_tampil</code>.
         </div>
-        <div id="stands-pagination"></div>
+        <form id="form-import-excel">
+          <div class="form-group">
+            <label for="excel-file">Pilih File Akun (.xlsx atau .csv)</label>
+            <input id="excel-file" type="file"
+              accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required />
+          </div>
+          <button type="submit" class="btn btn-success" id="btn-import-excel" style="width: 100%;">Import Akun Massal
+            dari File</button>
+        </form>
+        <div id="excel-import-result" class="muted" style="margin-top: 10px;"></div>
       </section>
     </div>
 
@@ -271,7 +369,8 @@
       <div class="card-header">
         <div>
           <h2 class="card-title">Kelola Akun (PJ Kelas, Dosen &amp; Kelompok)</h2>
-          <p class="card-subtitle">Lihat, cari, edit (nama, username, kelas/NIP, reset password), dan hapus akun PJ Kelas, Dosen, maupun Kelompok.</p>
+          <p class="card-subtitle">Lihat, cari, edit (nama, username, kelas/NIP, reset password), dan hapus akun PJ
+            Kelas, Dosen, maupun Kelompok.</p>
         </div>
       </div>
       <div class="list-toolbar">
@@ -282,7 +381,8 @@
           <option value="owner">Kelompok (Owner)</option>
           <option value="admin">Super Admin</option>
         </select>
-        <input type="search" id="search-staff" placeholder="Cari nama, username, NIP, atau kelas..." aria-label="Cari akun" />
+        <input type="search" id="search-staff" placeholder="Cari nama, username, NIP, atau kelas..."
+          aria-label="Cari akun" />
       </div>
       <div class="table-wrap">
         <table>
@@ -301,24 +401,35 @@
       <div id="staff-pagination"></div>
     </section>
 
-    <!-- Tabs: Mahasiswa & Semua Ulasan -->
+    <!-- Tabs: Pengunjung & Semua Ulasan -->
     <section class="card">
-      <div class="tabs">
-        <button type="button" class="tab-btn active" id="tab-visitors" onclick="switchAdminTab('visitors')">Mahasiswa</button>
-        <button type="button" class="tab-btn" id="tab-reviews" onclick="switchAdminTab('reviews')">Ulasan &amp; Sentimen</button>
+      <div
+        style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+        <div class="tabs" style="margin-bottom: 0;">
+          <button type="button" class="tab-btn active" id="tab-visitors"
+            onclick="switchAdminTab('visitors')">Pengunjung / Penilai</button>
+          <button type="button" class="tab-btn" id="tab-reviews" onclick="switchAdminTab('reviews')">Ulasan &amp;
+            Sentimen</button>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <a href="/api/admin/reviews/export?format=xlsx" class="btn btn-primary btn-sm">Download Semua Review
+            (.xlsx)</a>
+          <a href="/api/admin/reviews/export?format=csv" class="btn btn-secondary btn-sm">Download CSV (.csv)</a>
+        </div>
       </div>
 
       <div id="panel-visitors">
         <div class="list-toolbar">
-          <input type="search" id="search-visitors" placeholder="Cari nama mahasiswa, NIM, fakultas, atau prodi..." aria-label="Cari mahasiswa" />
+          <input type="search" id="search-visitors" placeholder="Cari nama, NIM/email, fakultas/tipe, atau prodi/pekerjaan..."
+            aria-label="Cari pengunjung" />
         </div>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th>Foto &amp; Nama</th>
-                <th>NIM</th>
-                <th>Fakultas / Prodi</th>
+                <th>NIM / Email</th>
+                <th>Fakultas / Prodi / Pekerjaan</th>
                 <th>Tenan Dikunjungi</th>
                 <th>Terdaftar</th>
               </tr>
@@ -331,7 +442,8 @@
 
       <div id="panel-reviews" class="hidden">
         <div class="list-toolbar">
-          <input type="search" id="search-reviews" placeholder="Cari stand, mahasiswa, atau isi ulasan..." aria-label="Cari ulasan" />
+          <input type="search" id="search-reviews" placeholder="Cari stand, mahasiswa, atau isi ulasan..."
+            aria-label="Cari ulasan" />
         </div>
         <div class="table-wrap">
           <table>
@@ -433,15 +545,16 @@
           <label for="edit-grp-product">Judul Presentasi</label>
           <input id="edit-grp-product" type="text" required placeholder="Contoh: Sistem Monitoring Belajar Adaptif" />
         </div>
+        <div class="form-group">
+          <label for="edit-grp-category">Kelas</label>
+          <select id="edit-grp-category">
+            <option value="Kelas A">Kelas A</option>
+            <option value="Kelas B">Kelas B</option>
+            <option value="Kelas C">Kelas C</option>
+          </select>
+        </div>
+        <!--
         <div class="grid-2">
-          <div class="form-group">
-            <label for="edit-grp-category">Kelas</label>
-            <select id="edit-grp-category">
-              <option value="Kelas A">Kelas A</option>
-              <option value="Kelas B">Kelas B</option>
-              <option value="Kelas C">Kelas C</option>
-            </select>
-          </div>
           <div class="form-group">
             <label for="edit-grp-session">Sesi Streaming</label>
             <select id="edit-grp-session">
@@ -450,25 +563,30 @@
               <option value="3">Sesi 3</option>
             </select>
           </div>
-        </div>
-        <div class="grid-2">
           <div class="form-group">
             <label for="edit-grp-order">Urutan Tampil</label>
             <input id="edit-grp-order" type="text" value="1" />
           </div>
-          <div class="form-group">
-            <label for="edit-grp-target">Sasaran Pengguna</label>
-            <input id="edit-grp-target" type="text" />
-          </div>
         </div>
         <div class="form-group">
-          <label for="edit-grp-members">Anggota Kelompok</label>
-          <input id="edit-grp-members" type="text" />
+          <label for="edit-grp-target">Sasaran Pengguna</label>
+          <input id="edit-grp-target" type="text" />
         </div>
+        -->
+        <div class="form-group">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+            <label style="margin:0;">Anggota Kelompok (Nama &amp; NIM)</label>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-edit-grp-add-member">+ Tambah Anggota</button>
+          </div>
+          <div id="edit-grp-members-rows"></div>
+          <div class="muted" style="margin-top:4px;">NIM digunakan sistem agar penilai wajib memberi komentar ke setiap anggota lain tanpa bisa menilai diri sendiri.</div>
+        </div>
+        <!--
         <div class="form-group">
           <label for="edit-grp-features">Poin / Fitur Utama</label>
           <input id="edit-grp-features" type="text" />
         </div>
+        -->
         <div class="form-group">
           <label for="edit-grp-desc">Deskripsi Presentasi</label>
           <textarea id="edit-grp-desc"></textarea>
@@ -481,7 +599,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=12"></script>
+  <script src="/js/common.js?v=17"></script>
   <script>
     let currentUserRole = "admin";
 
@@ -588,21 +706,118 @@
       document.getElementById("edit-account-modal").classList.remove("open");
     }
 
+    function parseLegacyMembersToRows(membersList, legacyStr) {
+      if (Array.isArray(membersList) && membersList.length) {
+        return membersList.map((m) => ({ nama: m.nama || "", nim: m.nim || "" }));
+      }
+      if (legacyStr && String(legacyStr).trim()) {
+        const parsed = String(legacyStr)
+          .split(",")
+          .map((part) => {
+            const match = part.trim().match(/^(.+?)\s*\(([^()]+)\)$/);
+            return match ? { nama: match[1].trim(), nim: match[2].trim() } : { nama: part.trim(), nim: "" };
+          })
+          .filter((item) => item.nama);
+        if (parsed.length) return parsed;
+      }
+      return [{ nama: "", nim: "" }];
+    }
+
+    function createMemberRowsController(containerId, addBtnId) {
+      let rows = [{ nama: "", nim: "" }];
+      const sync = () => {
+        const wrap = document.getElementById(containerId);
+        if (!wrap) return;
+        rows = Array.from(wrap.querySelectorAll(".member-editor-row")).map((rowEl) => ({
+          nama: rowEl.querySelector(".member-name-input").value,
+          nim: rowEl.querySelector(".member-nim-input").value,
+        }));
+      };
+      const render = () => {
+        const wrap = document.getElementById(containerId);
+        if (!wrap) return;
+        if (!rows.length) rows = [{ nama: "", nim: "" }];
+        wrap.innerHTML = rows
+          .map(
+            (m, idx) => `
+            <div class="member-editor-row">
+              <input type="text" class="member-name-input" value="${escapeHtml(m.nama || "")}" placeholder="Nama lengkap anggota ${idx + 1}" />
+              <input type="text" class="member-nim-input" value="${escapeHtml(m.nim || "")}" placeholder="NIM anggota ${idx + 1}" />
+              <button type="button" class="btn btn-danger btn-sm member-remove-btn" data-idx="${idx}" ${rows.length <= 1 ? "disabled" : ""} aria-label="Hapus anggota ${idx + 1}">&times;</button>
+            </div>
+          `
+          )
+          .join("");
+        wrap.querySelectorAll(".member-remove-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            sync();
+            if (rows.length <= 1) return;
+            rows.splice(Number(btn.dataset.idx), 1);
+            render();
+          });
+        });
+      };
+      const addBtn = document.getElementById(addBtnId);
+      if (addBtn) {
+        addBtn.addEventListener("click", () => {
+          sync();
+          rows.push({ nama: "", nim: "" });
+          render();
+        });
+      }
+      render();
+      return {
+        setRows(nextRows) {
+          rows = Array.isArray(nextRows) && nextRows.length ? nextRows.map((r) => ({ nama: r.nama || "", nim: r.nim || "" })) : [{ nama: "", nim: "" }];
+          render();
+        },
+        getCleaned(allowAllBlank = false) {
+          sync();
+          const cleaned = rows
+            .map((m) => ({
+              nama: String(m.nama || "").trim(),
+              nim: String(m.nim || "").replace(/\s+/g, "").trim(),
+            }))
+            .filter((m) => m.nama || m.nim);
+          if (!cleaned.length) {
+            return allowAllBlank
+              ? { ok: true, list: [] }
+              : { ok: false, error: "Minimal harus ada 1 anggota kelompok (Nama & NIM)." };
+          }
+          if (cleaned.some((m) => m.nama.length < 2 || m.nim.length < 3)) {
+            return { ok: false, error: "Setiap anggota wajib diisi Nama (min. 2 karakter) dan NIM (min. 3 karakter)." };
+          }
+          const nims = new Set(cleaned.map((m) => m.nim.toLowerCase()));
+          if (nims.size !== cleaned.length) {
+            return { ok: false, error: "Terdapat NIM anggota yang sama/duplikat dalam daftar kelompok." };
+          }
+          return { ok: true, list: cleaned };
+        },
+      };
+    }
+
+    const ownMembersCtrl = createMemberRowsController("own-members-rows", "btn-own-add-member");
+    const editGrpMembersCtrl = createMemberRowsController("edit-grp-members-rows", "btn-edit-grp-add-member");
+
     function openEditGroupModal(groupId) {
       const grp = standsPager.items.find((item) => item.product_id === groupId);
       if (!grp) return;
       document.getElementById("edit-grp-id").value = String(grp.product_id);
-      document.getElementById("edit-grp-title").textContent = `Edit Kelompok (${grp.stand_code})`;
+      document.getElementById("edit-grp-title").textContent = `Edit Kelompok (${grp.owner_name || grp.stand_code})`;
       document.getElementById("edit-grp-owner-nama").value = grp.owner_name || "";
       document.getElementById("edit-grp-owner-username").value = grp.owner_username || "";
       document.getElementById("edit-grp-owner-password").value = "";
       document.getElementById("edit-grp-product").value = grp.product_name || "";
       document.getElementById("edit-grp-category").value = grp.category || "Kelas A";
-      document.getElementById("edit-grp-session").value = String(grp.session_number || 1);
-      document.getElementById("edit-grp-order").value = String(grp.route_order || 1);
-      document.getElementById("edit-grp-target").value = grp.target_users || "";
-      document.getElementById("edit-grp-members").value = grp.members || "";
-      document.getElementById("edit-grp-features").value = grp.features || "";
+      const sesEl = document.getElementById("edit-grp-session");
+      if (sesEl) sesEl.value = String(grp.session_number || 1);
+      const ordEl = document.getElementById("edit-grp-order");
+      if (ordEl) ordEl.value = String(grp.route_order || 1);
+      const tgtEl = document.getElementById("edit-grp-target");
+      if (tgtEl) tgtEl.value = grp.target_users || "";
+      editGrpMembersCtrl.setRows(parseLegacyMembersToRows(grp.members_list, grp.members));
+      const featEl = document.getElementById("edit-grp-features");
+      if (featEl) featEl.value = grp.features || "";
       document.getElementById("edit-grp-desc").value = grp.description || "";
       document.getElementById("edit-group-modal").classList.add("open");
     }
@@ -643,17 +858,27 @@
     document.getElementById("form-edit-group").addEventListener("submit", async (e) => {
       e.preventDefault();
       const groupId = document.getElementById("edit-grp-id").value;
+      const existingGrp = standsPager.items.find((item) => String(item.product_id) === String(groupId));
+      const sesEl = document.getElementById("edit-grp-session");
+      const ordEl = document.getElementById("edit-grp-order");
+      const tgtEl = document.getElementById("edit-grp-target");
+      const featEl = document.getElementById("edit-grp-features");
+      const memberCheck = editGrpMembersCtrl.getCleaned(false);
+      if (!memberCheck.ok) {
+        showToast(memberCheck.error, "error");
+        return;
+      }
       const payload = {
         nama: document.getElementById("edit-grp-owner-nama").value.trim(),
         username: document.getElementById("edit-grp-owner-username").value.trim(),
         password: document.getElementById("edit-grp-owner-password").value,
         product_name: document.getElementById("edit-grp-product").value.trim(),
         category: document.getElementById("edit-grp-category").value,
-        session_number: Number(document.getElementById("edit-grp-session").value || 1),
-        route_order: Number(document.getElementById("edit-grp-order").value || 1),
-        target_users: document.getElementById("edit-grp-target").value.trim(),
-        members: document.getElementById("edit-grp-members").value.trim(),
-        features: document.getElementById("edit-grp-features").value.trim(),
+        session_number: Number(sesEl ? sesEl.value : (existingGrp ? existingGrp.session_number : 1)) || 1,
+        route_order: Number(ordEl ? ordEl.value : (existingGrp ? existingGrp.route_order : 1)) || 1,
+        target_users: tgtEl ? tgtEl.value.trim() : (existingGrp ? (existingGrp.target_users || "") : ""),
+        members_list: memberCheck.list,
+        features: featEl ? featEl.value.trim() : (existingGrp ? (existingGrp.features || "") : ""),
         description: document.getElementById("edit-grp-desc").value.trim(),
       };
       const btn = document.getElementById("btn-save-edit-group");
@@ -681,39 +906,39 @@
       const standsBody = document.getElementById("admin-stands-tbody");
       standsBody.innerHTML = items.length
         ? items
-            .map((st) => {
-              const urlPath = st.review_url_path || `/r/${st.url_slug || st.stand_code}`;
-              return `
+          .map((st) => {
+            const urlPath = st.review_url_path || `/r/${st.url_slug || st.stand_code}`;
+            return `
             <tr>
               <td>
                 <strong>${escapeHtml(st.product_name || "Judul belum diisi kelompok")}</strong>
-                <div class="muted">${escapeHtml(st.stand_code)} • ${escapeHtml(st.category)} • Sesi ${st.session_number || 1} • Urutan #${st.route_order || 1} • <span class="pill ${st.is_profile_complete ? "success" : "warning"}" style="font-size:0.7rem; padding:1px 7px;">${st.is_profile_complete ? "Lengkap" : "Belum Lengkap"}</span></div>
+                <div class="muted">${escapeHtml(st.category)} • <span class="pill ${st.is_profile_complete ? "success" : "warning"}" style="font-size:0.7rem; padding:1px 7px;">${st.is_profile_complete ? "Lengkap" : "Belum Lengkap"}</span></div>
                 <div class="muted" style="font-family:monospace; font-size:0.75rem;">${escapeHtml(urlPath)}</div>
                 ${st.members ? `<div class="muted">Anggota: ${escapeHtml(st.members)}</div>` : ""}
               </td>
               <td>
-                <div>${escapeHtml(st.owner_name)}</div>
+                <div><strong>${escapeHtml(st.owner_name)}</strong></div>
                 <div class="muted">@${escapeHtml(st.owner_username)}</div>
               </td>
-              <td>
+              <td class="nowrap">
                 <strong>${Number(st.avg_rating).toFixed(2)} / 10</strong>
                 <div class="muted">${st.review_count} ulasan • <span class="pos-chip">+${st.pos_count}</span><span class="neg-chip">-${st.neg_count}</span></div>
               </td>
               <td>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="copyStandStaticUrl('${escapeHtml(urlPath)}', '${escapeHtml(st.stand_code)}')">Salin URL</button>
-                  ${currentUserRole === "admin" ? `<button type="button" class="btn btn-secondary btn-sm" onclick="openEditGroupModal(${st.product_id})">Edit</button><button type="button" class="btn btn-danger btn-sm" onclick="deleteGroup(${st.product_id}, '${escapeHtml(st.stand_code)}')">Hapus</button>` : ""}
+                <div class="table-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="copyStandStaticUrl('${escapeHtml(urlPath)}', '${escapeHtml(st.owner_name || st.stand_code)}')">Salin URL</button>
+                  ${currentUserRole === "admin" ? `<button type="button" class="btn btn-secondary btn-sm" onclick="openEditGroupModal(${st.product_id})">Edit</button><button type="button" class="btn btn-danger btn-sm" onclick="deleteGroup(${st.product_id}, '${escapeHtml(st.owner_name || st.stand_code)}')">Hapus</button>` : ""}
                 </div>
               </td>
             </tr>
           `;
-            })
-            .join("")
+          })
+          .join("")
         : `<tr><td colspan="4" class="muted">${standsPager.query.trim() ? "Tidak ada kelompok yang cocok dengan pencarian." : "Belum ada kelompok terdaftar."}</td></tr>`;
 
       renderPaginationBar("stands-pagination", meta, (nextPage) => {
         standsPager.page = nextPage;
-        loadAdminStandsPage().catch((err) => showToast(err.message, "error"));
+        loadAdminStandsPage(true).catch((err) => showToast(err.message, "error"));
       });
     }
 
@@ -721,8 +946,8 @@
       visitorsPager.page = meta.page;
       document.getElementById("admin-visitors-tbody").innerHTML = items.length
         ? items
-            .map(
-              (v) => `
+          .map(
+            (v) => `
             <tr>
               <td>
                 <div style="display:flex; align-items:center; gap:8px;">
@@ -736,13 +961,13 @@
               <td class="muted">${escapeHtml(formatDateTime(v.created_at))}</td>
             </tr>
           `
-            )
-            .join("")
+          )
+          .join("")
         : `<tr><td colspan="5" class="muted">${visitorsPager.query.trim() ? "Tidak ada mahasiswa yang cocok dengan pencarian." : "Belum ada mahasiswa terdaftar."}</td></tr>`;
 
       renderPaginationBar("visitors-pagination", meta, (nextPage) => {
         visitorsPager.page = nextPage;
-        loadAdminVisitorsPage().catch((err) => showToast(err.message, "error"));
+        loadAdminVisitorsPage(true).catch((err) => showToast(err.message, "error"));
       });
     }
 
@@ -750,8 +975,8 @@
       reviewsPager.page = meta.page;
       document.getElementById("admin-reviews-tbody").innerHTML = items.length
         ? items
-            .map(
-              (r) => `
+          .map(
+            (r) => `
             <tr>
               <td>
                 <strong>${escapeHtml(r.product_name)}</strong>
@@ -761,42 +986,52 @@
                 <div>${escapeHtml(r.visitor_name)} (${escapeHtml(r.visitor_nim)})</div>
                 <div class="muted">${escapeHtml(r.fakultas || r.visitor_fakultas)} / ${escapeHtml(r.visitor_prodi)}</div>
               </td>
-              <td><strong>${r.rating} / 10</strong></td>
+              <td class="nowrap"><strong>${r.rating} / 10</strong></td>
               <td>
                 <div>${escapeHtml(r.comment)}</div>
                 <div style="margin-top:4px;">${renderSentimentChips(r.pos_keywords, r.neg_keywords)}</div>
+                ${Array.isArray(r.member_reviews) && r.member_reviews.length
+                ? `<div class="member-review-list" style="margin-top:6px;">
+                      ${r.member_reviews
+                  .map(
+                    (mr) => `<div class="member-review-item"><strong>${escapeHtml(mr.member_name)} (${escapeHtml(mr.member_nim)}):</strong> ${escapeHtml(mr.comment)}</div>`
+                  )
+                  .join("")}
+                    </div>`
+                : ""}
               </td>
               <td class="muted">${escapeHtml(formatDateTime(r.created_at))}</td>
             </tr>
           `
-            )
-            .join("")
+          )
+          .join("")
         : `<tr><td colspan="5" class="muted">${reviewsPager.query.trim() ? "Tidak ada ulasan yang cocok dengan pencarian." : "Belum ada ulasan masuk."}</td></tr>`;
 
       renderPaginationBar("reviews-pagination", meta, (nextPage) => {
         reviewsPager.page = nextPage;
-        loadAdminReviewsPage().catch((err) => showToast(err.message, "error"));
+        loadAdminReviewsPage(true).catch((err) => showToast(err.message, "error"));
       });
     }
 
-    function renderAdminStaffPage() {
-      const q = staffPager.query.trim().toLowerCase();
-      const roleFilter = staffPager.roleFilter || "all";
-      const filtered = staffPager.list.filter((st) => {
-        if (roleFilter !== "all" && st.role !== roleFilter) return false;
-        if (!q) return true;
-        return (
-          (st.nama || "").toLowerCase().includes(q) ||
-          (st.username || "").toLowerCase().includes(q) ||
-          (st.nip || "").toLowerCase().includes(q) ||
-          (st.assigned_class || "").toLowerCase().includes(q) ||
-          (st.role || "").toLowerCase().includes(q)
-        );
-      });
-      const paged = paginateSlice(filtered, staffPager.page, staffPager.pageSize);
-      staffPager.page = paged.page;
-      document.getElementById("admin-staff-tbody").innerHTML = paged.items.length
-        ? paged.items
+    function renderAdminStaffPage(keepAnchor = false) {
+      const doRender = () => {
+        const q = staffPager.query.trim().toLowerCase();
+        const roleFilter = staffPager.roleFilter || "all";
+        const filtered = staffPager.list.filter((st) => {
+          if (roleFilter !== "all" && st.role !== roleFilter) return false;
+          if (!q) return true;
+          return (
+            (st.nama || "").toLowerCase().includes(q) ||
+            (st.username || "").toLowerCase().includes(q) ||
+            (st.nip || "").toLowerCase().includes(q) ||
+            (st.assigned_class || "").toLowerCase().includes(q) ||
+            (st.role || "").toLowerCase().includes(q)
+          );
+        });
+        const paged = paginateSlice(filtered, staffPager.page, staffPager.pageSize);
+        staffPager.page = paged.page;
+        document.getElementById("admin-staff-tbody").innerHTML = paged.items.length
+          ? paged.items
             .map((st) => {
               let metaVal = st.nip || "-";
               if (st.role === "pj_kelas") {
@@ -810,26 +1045,32 @@
                 currentUserRole === "admin" &&
                 (st.role === "dosen" || st.role === "pj_kelas" || st.role === "owner");
               return `
-            <tr>
-              <td><strong>${escapeHtml(st.nama)}</strong></td>
-              <td>@${escapeHtml(st.username)}</td>
-              <td>${escapeHtml(metaVal)}</td>
-              <td><span class="pill ${pillCls}">${escapeHtml(st.role)}</span></td>
-              <td>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  ${canManage ? `<button type="button" class="btn btn-secondary btn-sm" onclick="openEditAccountModal(${st.id})">Edit</button><button type="button" class="btn btn-danger btn-sm" onclick="deleteAccount(${st.id}, '@${escapeHtml(st.username)}')">Hapus</button>` : "-"}
-                </div>
-              </td>
-            </tr>
-          `;
+              <tr>
+                <td><strong>${escapeHtml(st.nama)}</strong></td>
+                <td>@${escapeHtml(st.username)}</td>
+                <td>${escapeHtml(metaVal)}</td>
+                <td><span class="pill ${pillCls}">${escapeHtml(st.role)}</span></td>
+                <td>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    ${canManage ? `<button type="button" class="btn btn-secondary btn-sm" onclick="openEditAccountModal(${st.id})">Edit</button><button type="button" class="btn btn-danger btn-sm" onclick="deleteAccount(${st.id}, '@${escapeHtml(st.username)}')">Hapus</button>` : "-"}
+                  </div>
+                </td>
+              </tr>
+            `;
             })
             .join("")
-        : `<tr><td colspan="5" class="muted">Tidak ada akun yang cocok.</td></tr>`;
+          : `<tr><td colspan="5" class="muted">Tidak ada akun yang cocok.</td></tr>`;
 
-      renderPaginationBar("staff-pagination", paged, (nextPage) => {
-        staffPager.page = nextPage;
-        renderAdminStaffPage();
-      });
+        renderPaginationBar("staff-pagination", paged, (nextPage) => {
+          staffPager.page = nextPage;
+          renderAdminStaffPage(true);
+        });
+      };
+      if (keepAnchor) {
+        preservePaginationAnchor("staff-pagination", doRender);
+      } else {
+        doRender();
+      }
     }
 
     document.getElementById("filter-staff-role").addEventListener("change", (e) => {
@@ -844,34 +1085,52 @@
       renderAdminStaffPage();
     });
 
-    async function loadAdminStandsPage() {
+    async function loadAdminStandsPage(keepAnchor = false) {
       const qs = new URLSearchParams({
         page: String(standsPager.page),
         page_size: String(standsPager.pageSize),
         q: standsPager.query.trim(),
       });
       const res = await apiFetch(`/api/admin/stands?${qs.toString()}`);
-      renderAdminStandsRows(res.items || [], res.pagination || { page: 1, page_size: 10, total: 0, total_pages: 1 });
+      const renderFn = () =>
+        renderAdminStandsRows(res.items || [], res.pagination || { page: 1, page_size: 10, total: 0, total_pages: 1 });
+      if (keepAnchor) {
+        preservePaginationAnchor("stands-pagination", renderFn);
+      } else {
+        renderFn();
+      }
     }
 
-    async function loadAdminVisitorsPage() {
+    async function loadAdminVisitorsPage(keepAnchor = false) {
       const qs = new URLSearchParams({
         page: String(visitorsPager.page),
         page_size: String(visitorsPager.pageSize),
         q: visitorsPager.query.trim(),
       });
       const res = await apiFetch(`/api/admin/visitors?${qs.toString()}`);
-      renderAdminVisitorsRows(res.items || [], res.pagination || { page: 1, page_size: 15, total: 0, total_pages: 1 });
+      const renderFn = () =>
+        renderAdminVisitorsRows(res.items || [], res.pagination || { page: 1, page_size: 15, total: 0, total_pages: 1 });
+      if (keepAnchor) {
+        preservePaginationAnchor("visitors-pagination", renderFn);
+      } else {
+        renderFn();
+      }
     }
 
-    async function loadAdminReviewsPage() {
+    async function loadAdminReviewsPage(keepAnchor = false) {
       const qs = new URLSearchParams({
         page: String(reviewsPager.page),
         page_size: String(reviewsPager.pageSize),
         q: reviewsPager.query.trim(),
       });
       const res = await apiFetch(`/api/admin/reviews?${qs.toString()}`);
-      renderAdminReviewsRows(res.items || [], res.pagination || { page: 1, page_size: 15, total: 0, total_pages: 1 });
+      const renderFn = () =>
+        renderAdminReviewsRows(res.items || [], res.pagination || { page: 1, page_size: 15, total: 0, total_pages: 1 });
+      if (keepAnchor) {
+        preservePaginationAnchor("reviews-pagination", renderFn);
+      } else {
+        renderFn();
+      }
     }
 
     let _debouncedAdminSearch = {};
@@ -902,8 +1161,43 @@
       ordEl.value = String(cachedNextOrders[key] || 1);
     }
 
-    document.getElementById("own-category").addEventListener("change", syncAdminNextOrder);
-    document.getElementById("own-session").addEventListener("change", syncAdminNextOrder);
+    const ownCatEl = document.getElementById("own-category");
+    const ownSesEl = document.getElementById("own-session");
+    if (ownCatEl) ownCatEl.addEventListener("change", syncAdminNextOrder);
+    if (ownSesEl) ownSesEl.addEventListener("change", syncAdminNextOrder);
+
+    function initHalfHourTimeSelects() {
+      const optionsHtml = [];
+      for (let h = 0; h < 24; h++) {
+        for (const m of [0, 30]) {
+          const val = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+          optionsHtml.push(`<option value="${val}">${val}</option>`);
+        }
+      }
+      const joined = optionsHtml.join("");
+      document.querySelectorAll(".sched-time-select").forEach((sel) => {
+        sel.innerHTML = joined;
+        if (sel.dataset.default) {
+          sel.value = sel.dataset.default;
+        }
+      });
+    }
+
+    function setTimeSelectValue(id, val, fallback) {
+      const sel = document.getElementById(id);
+      if (!sel) return;
+      const target = String(val || fallback || "08:00").trim();
+      const exists = Array.from(sel.options).some((opt) => opt.value === target);
+      if (!exists && target) {
+        const opt = document.createElement("option");
+        opt.value = target;
+        opt.textContent = target;
+        sel.appendChild(opt);
+      }
+      sel.value = target;
+    }
+
+    initHalfHourTimeSelects();
 
     async function loadAdminOverview() {
       const data = await apiFetch("/api/admin/overview");
@@ -920,6 +1214,9 @@
       document.getElementById("kpi-avg").textContent = `${Number(s.avg_overall_rating || 0).toFixed(2)} / 10`;
 
       if (data.settings) {
+        if (data.settings.site_config) {
+          populateSiteConfigForm(data.settings.site_config);
+        }
         document.getElementById("set-enforce").checked = Boolean(data.settings.enforce_schedule);
         document.getElementById("set-start").value = data.settings.start_time || "08:00";
         document.getElementById("set-end").value = data.settings.end_time || "17:00";
@@ -927,7 +1224,24 @@
         document.getElementById("set-window").value = data.settings.queue_window_seconds ?? 10;
         document.getElementById("schedule-status-text").textContent =
           `${data.settings.message} (${data.settings.enforce_schedule ? "Pembatasan Jam Aktif" : "Mode Bebas / Jam Referensi"} • Mode Tautan Statis)`;
+        const cs = data.settings.class_schedules || {};
+        if (cs["Kelas C"]) {
+          setTimeSelectValue("sched-c-start", cs["Kelas C"].present_start, "08:00");
+          setTimeSelectValue("sched-c-end", cs["Kelas C"].present_end, "10:00");
+          setTimeSelectValue("sched-c-close", cs["Kelas C"].close_reminder, "12:00");
+        }
+        if (cs["Kelas B"]) {
+          setTimeSelectValue("sched-b-start", cs["Kelas B"].present_start, "12:00");
+          setTimeSelectValue("sched-b-end", cs["Kelas B"].present_end, "13:30");
+          setTimeSelectValue("sched-b-close", cs["Kelas B"].close_reminder, "14:00");
+        }
+        if (cs["Kelas A"]) {
+          setTimeSelectValue("sched-a-start", cs["Kelas A"].present_start, "14:00");
+          setTimeSelectValue("sched-a-end", cs["Kelas A"].present_end, "16:00");
+          setTimeSelectValue("sched-a-close", cs["Kelas A"].close_reminder, "16:00");
+        }
       }
+      renderAdminClassAlerts(data.class_alerts || []);
 
       if (standsPager.page === 1 && !standsPager.query.trim()) {
         renderAdminStandsRows(data.stands || [], data.stands_pagination || { page: 1, page_size: 10, total: (data.stands || []).length, total_pages: 1 });
@@ -951,6 +1265,103 @@
       renderAdminStaffPage();
     }
 
+    function populateSiteConfigForm(cfg) {
+      if (!cfg) return;
+      const el = document.getElementById("cfg-event-subtitle");
+      if (el) el.value = cfg.event_subtitle || DEFAULT_SITE_CONFIG_JS.event_subtitle;
+      applySiteBranding(cfg);
+    }
+
+    function resetSiteConfigDefaults() {
+      populateSiteConfigForm(DEFAULT_SITE_CONFIG_JS);
+      showToast("Nama event dikembalikan ke default. Klik Simpan untuk menerapkan.", "info");
+    }
+
+    document.getElementById("form-site-config").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const eventSubtitle = document.getElementById("cfg-event-subtitle").value.trim();
+      if (!eventSubtitle) {
+        showToast("Nama event wajib diisi.", "error");
+        return;
+      }
+      const btn = e.target.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await apiFetch("/api/admin/site-config", {
+          method: "POST",
+          body: JSON.stringify({ event_subtitle: eventSubtitle }),
+        });
+        if (res.site_config) {
+          populateSiteConfigForm(res.site_config);
+        }
+        showToast(res.message || "Nama event diperbarui.", "success");
+      } catch (err) {
+        showToast(err.message || "Gagal menyimpan nama event.", "error");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    function renderAdminClassAlerts(alerts) {
+      const root = document.getElementById("admin-class-alerts");
+      if (!root) return;
+      if (!Array.isArray(alerts) || !alerts.length) {
+        root.innerHTML = `<div class="muted">Belum ada ringkasan status kelas.</div>`;
+        return;
+      }
+      root.innerHTML = alerts
+        .map((a) => {
+          const isAdminLocked = Boolean(a.admin_locked);
+          const warnHtml = a.is_overdue
+            ? `<div style="margin-top:4px; color:#b45309; font-weight:600;">Pengingat (${escapeHtml(a.now_wib)} WIB): Melewati target tutup ${escapeHtml(a.close_reminder)} WIB &amp; masih ada ${a.open_count} kelompok terbuka.</div>`
+            : "";
+          const boxStyle = isAdminLocked
+            ? "border-color:#fca5a5; background:#fef2f2;"
+            : (a.is_overdue ? "border-color:#f59e0b; background:#fffbeb;" : "");
+          return `
+            <div class="profile-kv" style="margin:0; display:flex; flex-direction:column; justify-content:space-between; gap:8px; ${boxStyle}">
+              <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <strong>${escapeHtml(a.category)}</strong>
+                  <span class="pill ${isAdminLocked ? "danger" : "neutral"}" style="font-size:0.72rem; padding:2px 8px;">${isAdminLocked ? "Dikunci Final Admin" : `Tutup ${escapeHtml(a.close_reminder)} WIB`}</span>
+                </div>
+                <div class="muted" style="margin-top:2px;">Presentasi ${escapeHtml(a.present_start)}–${escapeHtml(a.present_end)} WIB</div>
+                <div class="muted" style="margin-top:4px;">${a.open_count} terbuka • ${a.closed_count} ditutup • ${a.pending_count} belum dibuka</div>
+                ${warnHtml}
+              </div>
+              ${currentUserRole === "admin"
+              ? (isAdminLocked
+                  ? `<button type="button" class="btn btn-secondary btn-sm" style="width:100%;" onclick="adminClassLinkAction('${escapeHtml(a.category)}', 'unlock_admin')">Buka Kunci Admin</button>`
+                  : `<div style="display:flex; gap:6px; flex-wrap:wrap;">
+                       <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="adminClassLinkAction('${escapeHtml(a.category)}', 'open_ready')">Buka Siap</button>
+                       <button type="button" class="btn btn-danger btn-sm" style="flex:1;" onclick="adminClassLinkAction('${escapeHtml(a.category)}', 'close_all')">Tutup &amp; Kunci Kelas</button>
+                     </div>`)
+              : ""}
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    async function adminClassLinkAction(category, action) {
+      if (action === "close_all" && !confirm(`Tutup dan kunci final penilaian ${category}? Setelah dikunci, PJ Kelas tidak dapat membuka kembali akses link.`)) {
+        return;
+      }
+      if (action === "unlock_admin" && !confirm(`Lepas kunci final Admin untuk ${category} agar penilaian dapat dibuka kembali?`)) {
+        return;
+      }
+      try {
+        const res = await apiFetch("/api/admin/class-link-access", {
+          method: "POST",
+          body: JSON.stringify({ category, action }),
+        });
+        showToast(res.message || "Status penilaian kelas diperbarui.", "success");
+        await loadAdminOverview();
+      } catch (err) {
+        showToast(err.message || "Gagal memperbarui status kelas.", "error");
+      }
+    }
+
     document.getElementById("form-settings").addEventListener("submit", async (e) => {
       e.preventDefault();
       const payload = {
@@ -960,6 +1371,23 @@
         end_time: document.getElementById("set-end").value.trim(),
         queue_burst_limit: Number(document.getElementById("set-burst").value),
         queue_window_seconds: Number(document.getElementById("set-window").value),
+        class_schedules: {
+          "Kelas C": {
+            present_start: document.getElementById("sched-c-start").value.trim(),
+            present_end: document.getElementById("sched-c-end").value.trim(),
+            close_reminder: document.getElementById("sched-c-close").value.trim(),
+          },
+          "Kelas B": {
+            present_start: document.getElementById("sched-b-start").value.trim(),
+            present_end: document.getElementById("sched-b-end").value.trim(),
+            close_reminder: document.getElementById("sched-b-close").value.trim(),
+          },
+          "Kelas A": {
+            present_start: document.getElementById("sched-a-start").value.trim(),
+            present_end: document.getElementById("sched-a-end").value.trim(),
+            close_reminder: document.getElementById("sched-a-close").value.trim(),
+          },
+        },
       };
       const btn = e.target.querySelector('button[type="submit"]');
       if (btn) btn.disabled = true;
@@ -1020,6 +1448,18 @@
     document.getElementById("form-add-account").addEventListener("submit", async (e) => {
       e.preventDefault();
       const role = document.getElementById("acc-role").value;
+      const ownMemberCheck = role === "owner" ? ownMembersCtrl.getCleaned(true) : { ok: true, list: [] };
+      if (!ownMemberCheck.ok) {
+        showToast(ownMemberCheck.error, "error");
+        return;
+      }
+      const ownSesEl = document.getElementById("own-session");
+      const ownOrdEl = document.getElementById("own-order");
+      const ownLimEl = document.getElementById("own-limit");
+      const ownTgtEl = document.getElementById("own-target");
+      const ownFeatEl = document.getElementById("own-features");
+      const sesNum = Number(ownSesEl ? ownSesEl.value : 1) || 1;
+      const ordVal = ownOrdEl ? Number(ownOrdEl.value || 1) : (cachedNextOrders[`${document.getElementById("own-category").value}:${sesNum}`] || 1);
       const payload = {
         role,
         nama: document.getElementById("acc-nama").value.trim(),
@@ -1029,15 +1469,15 @@
         nip: document.getElementById("acc-nip").value.trim(),
         stand_code: document.getElementById("own-stand").value.trim().toUpperCase(),
         category: document.getElementById("own-category").value,
-        session_number: Number(document.getElementById("own-session").value || 1),
+        session_number: sesNum,
         product_name: document.getElementById("own-product").value.trim(),
-        members: document.getElementById("own-members").value.trim(),
-        user_limit: document.getElementById("own-limit").value.trim(),
-        target_users: document.getElementById("own-target").value.trim(),
-        zone: `Sesi ${document.getElementById("own-session").value || 1}`,
-        route_order: Number(document.getElementById("own-order").value || 1),
+        members_list: ownMemberCheck.list,
+        user_limit: ownLimEl ? ownLimEl.value.trim() : "",
+        target_users: ownTgtEl ? ownTgtEl.value.trim() : "",
+        zone: `Sesi ${sesNum}`,
+        route_order: ordVal,
         badge_icon: "",
-        features: document.getElementById("own-features").value.trim(),
+        features: ownFeatEl ? ownFeatEl.value.trim() : "",
         description: document.getElementById("own-desc").value.trim(),
       };
       const btn = e.target.querySelector('button[type="submit"]');
@@ -1049,6 +1489,7 @@
         const res = await apiFetch("/api/admin/owners", { method: "POST", body: JSON.stringify(payload) });
         showToast(res.message, "success");
         e.target.reset();
+        ownMembersCtrl.setRows([{ nama: "", nim: "" }]);
         toggleAccountRoleFields();
         await Promise.all([loadAdminOverview(), loadLiveRanking()]);
       } catch (err) {
@@ -1075,10 +1516,11 @@
 
       await Promise.all([loadAdminOverview(), loadLiveRanking()]);
       setInterval(() => {
-        loadLiveRanking().catch(() => {});
-        loadAdminOverview().catch(() => {});
+        loadLiveRanking().catch(() => { });
+        loadAdminOverview().catch(() => { });
       }, 15000);
     })();
   </script>
 </body>
+
 </html>

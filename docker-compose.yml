@@ -1,22 +1,31 @@
 services:
   app:
-    # Image hasil GitHub Actions di GHCR (tanpa instruksi build agar Portainer Agent langsung pull)
-    image: ${APP_IMAGE:-ghcr.io/nidzom1505/game-pameran:latest}
+    # Image hasil build GitHub Actions di GHCR (sesuai aturan Lab SINF: pull image tanpa service database)
+    # Jika nama repo diubah mengikuti format [kodemk]-[nama_aplikasi]-[team/individual]-[2026],
+    # sesuaikan nilai APP_IMAGE melalui Environment Variables Portainer atau file .env.
+    image: ${APP_IMAGE:-ghcr.io/amflabdev/live_presentation_quest:latest}
     restart: unless-stopped
     ports:
       - "${APP_PORT:-8080}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
+      # Kredensial Shared PostgreSQL Lab SINF (diisi di Environment Variables Portainer / .env)
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT:-5432}
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
+      # Akun awal Super Admin (hanya dibuat saat database baru/bersih)
       ADMIN_USERNAME: ${ADMIN_USERNAME:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ADMIN_NAME: ${ADMIN_NAME:-}
+      # Konfigurasi server internal container & zona waktu WIB
       PAMERAN_HOST: 0.0.0.0
       PAMERAN_PORT: 8080
+      TZ: Asia/Jakarta
     volumes:
+      # Menyimpan foto profil penilai (/app/uploads/avatars) & gambar presentasi kelompok (/app/uploads/groups)
       - expoquest_uploads:/app/uploads
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/public/ranking', timeout=5)"]

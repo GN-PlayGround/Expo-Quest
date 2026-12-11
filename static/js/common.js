@@ -427,6 +427,19 @@ function paginateSlice(items, page = 1, pageSize = 10) {
   };
 }
 
+function preservePaginationAnchor(anchorId, renderFn) {
+  const anchorEl = document.getElementById(anchorId);
+  const prevTop = anchorEl ? anchorEl.getBoundingClientRect().top : null;
+  renderFn();
+  if (anchorEl && prevTop !== null) {
+    const nextTop = anchorEl.getBoundingClientRect().top;
+    const delta = nextTop - prevTop;
+    if (Math.abs(delta) > 0.5) {
+      window.scrollBy({ top: delta, behavior: "instant" });
+    }
+  }
+}
+
 function renderPaginationBar(containerId, meta, onPageChange) {
   const root = document.getElementById(containerId);
   if (!root) return;
@@ -475,7 +488,9 @@ function renderPaginationBar(containerId, meta, onPageChange) {
 
   if (typeof onPageChange === "function" && totalPages > 1) {
     root.querySelectorAll(".page-btn[data-page]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        btn.blur();
         const nextPage = Number(btn.dataset.page);
         if (!btn.disabled && nextPage >= 1 && nextPage <= totalPages && nextPage !== page) {
           onPageChange(nextPage);
@@ -607,25 +622,32 @@ function renderLeaderboardWidget(containerId, snapshot, onAutoRefresh, options =
     <div id="${containerId}-pagination"></div>
   `;
 
-  const renderPage = () => {
-    const baseList = lists[state.tab] || [];
-    const q = state.query.trim().toLowerCase();
-    const filtered = q
-      ? baseList.filter(
-          (item) =>
-            String(item.product_name || "").toLowerCase().includes(q) ||
-            String(item.owner_name || "").toLowerCase().includes(q) ||
-            String(item.stand_code || "").toLowerCase().includes(q) ||
-            String(item.category || "").toLowerCase().includes(q)
-        )
-      : baseList;
-    const paged = paginateSlice(filtered, state.page, pageSize);
-    state.page = paged.page;
-    document.getElementById(`${containerId}-tbody`).innerHTML = renderLeaderboardRowsHtml(paged.items);
-    renderPaginationBar(`${containerId}-pagination`, paged, (nextPage) => {
-      state.page = nextPage;
-      renderPage();
-    });
+  const renderPage = (keepAnchor = false) => {
+    const doRender = () => {
+      const baseList = lists[state.tab] || [];
+      const q = state.query.trim().toLowerCase();
+      const filtered = q
+        ? baseList.filter(
+            (item) =>
+              String(item.product_name || "").toLowerCase().includes(q) ||
+              String(item.owner_name || "").toLowerCase().includes(q) ||
+              String(item.stand_code || "").toLowerCase().includes(q) ||
+              String(item.category || "").toLowerCase().includes(q)
+          )
+        : baseList;
+      const paged = paginateSlice(filtered, state.page, pageSize);
+      state.page = paged.page;
+      document.getElementById(`${containerId}-tbody`).innerHTML = renderLeaderboardRowsHtml(paged.items);
+      renderPaginationBar(`${containerId}-pagination`, paged, (nextPage) => {
+        state.page = nextPage;
+        renderPage(true);
+      });
+    };
+    if (keepAnchor) {
+      preservePaginationAnchor(`${containerId}-pagination`, doRender);
+    } else {
+      doRender();
+    }
   };
 
   renderPage();
@@ -846,6 +868,8 @@ function showBadgeCelebrationModal(newlyUnlocked, onShareClick) {
 let _latestShareBlob = null;
 
 async function openShareCardModal(profile, badges, visitedCount, totalPoints, options = {}) {
+  const siteCfg = getCachedSiteConfig();
+  const eventName = siteCfg.event_subtitle || DEFAULT_SITE_CONFIG_JS.event_subtitle;
   let modal = document.getElementById("achievement-share-modal");
   if (!modal) {
     modal = document.createElement("div");
@@ -854,7 +878,7 @@ async function openShareCardModal(profile, badges, visitedCount, totalPoints, op
     modal.innerHTML = `
       <div class="modal-card" style="max-width: 470px;">
         <h2 style="margin: 0 0 4px;">Kartu Pencapaian ExpoQuest</h2>
-        <p class="muted" style="margin: 0 0 12px;">Bagikan koleksi lencana streaming presentasi Prodi SI UINSA!</p>
+        <p class="muted" style="margin: 0 0 12px;">Bagikan koleksi lencana <span data-event-subtitle>${escapeHtml(eventName)}</span>!</p>
         <div class="share-card-3d-wrap" id="share-card-3d-wrap">
           <img id="share-card-preview" class="share-preview-img" alt="Kartu Pencapaian" />
         </div>
@@ -891,7 +915,7 @@ async function openShareCardModal(profile, badges, visitedCount, totalPoints, op
 
   const unlocked = (badges || []).filter((b) => b.unlocked);
   const shareText =
-    `Pencapaianku di ExpoQuest Streaming Presentasi — Prodi SI UINSA Surabaya!\n` +
+    `Pencapaianku di ExpoQuest — ${eventName}!\n` +
     `Nama: ${profile.nama} (${profile.nim}) — ${profile.prodi}\n` +
     `Kelompok diulas: ${visitedCount}\n` +
     `Lencana terbuka: ${unlocked.length}/10 (${totalPoints} pts)`;
@@ -923,7 +947,7 @@ async function openShareCardModal(profile, badges, visitedCount, totalPoints, op
 
   ctx.fillStyle = "#047857";
   ctx.font = "bold 19px Segoe UI, Arial, sans-serif";
-  ctx.fillText("EXPOQUEST • STREAMING PRESENTASI SI UINSA", 82, 102);
+  ctx.fillText(`EXPOQUEST • ${eventName.toUpperCase().slice(0, 34)}`, 82, 102);
 
   // Avatar circle
   const drawRest = () => {
@@ -1252,4 +1276,96 @@ function renderGroupImagesGallery(images, title = "Gambar Presentasi") {
         .join("")}
     </div>
   `;
+}
+
+const SITE_CONFIG_STORAGE_KEY = "expoquest_site_config_v1";
+const DEFAULT_SITE_CONFIG_JS = {
+  site_name: "ExpoQuest",
+  event_subtitle: "Presentasi Streaming SI UINSA",
+  page_titles: {
+    index: "ExpoQuest",
+    visitor: "ExpoQuest — Presentasi Streaming",
+    visitor_login: "ExpoQuest — Masuk Penilai",
+    owner: "Dashboard Kelompok — ExpoQuest",
+    owner_login: "Portal Kelompok — ExpoQuest",
+    pj: "Dashboard PJ Kelas — ExpoQuest",
+    pj_login: "Portal PJ Kelas — ExpoQuest",
+    admin: "Dashboard Admin — ExpoQuest",
+    admin_login: "Portal Admin & Dosen — ExpoQuest",
+  },
+};
+
+function detectSitePageKey() {
+  const fromBody = document.body && document.body.dataset ? document.body.dataset.pageKey : "";
+  if (fromBody) return fromBody;
+  const p = String(window.location.pathname || "/").toLowerCase().replace(/\/+$/, "") || "/";
+  if (p === "/" || p === "/index.html" || p === "/ranking" || p === "/ranking.html" || p === "/leaderboard") return "index";
+  if (p === "/visitor/login" || p === "/visitor-login.html") return "visitor_login";
+  if (p === "/visitor" || p === "/visitor.html") return "visitor";
+  if (p === "/owner/login" || p === "/owner-login.html") return "owner_login";
+  if (p === "/owner" || p === "/owner.html") return "owner";
+  if (p === "/pj/login" || p === "/pj-login.html") return "pj_login";
+  if (p === "/pj" || p === "/pj.html") return "pj";
+  if (p === "/admin/login" || p === "/admin-login.html") return "admin_login";
+  if (p === "/admin" || p === "/admin.html") return "admin";
+  return "";
+}
+
+function getCachedSiteConfig() {
+  try {
+    const raw = localStorage.getItem(SITE_CONFIG_STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (_) {}
+  return DEFAULT_SITE_CONFIG_JS;
+}
+
+function applySiteBranding(cfg) {
+  if (!cfg || typeof cfg !== "object") return;
+  try {
+    localStorage.setItem(SITE_CONFIG_STORAGE_KEY, JSON.stringify(cfg));
+  } catch (_) {}
+  const pageKey = detectSitePageKey();
+  const titles = cfg.page_titles || {};
+  if (pageKey && titles[pageKey]) {
+    document.title = titles[pageKey];
+  }
+  if (cfg.site_name) {
+    document.querySelectorAll("[data-brand-name]").forEach((el) => {
+      el.textContent = cfg.site_name;
+    });
+  }
+  if (pageKey && titles[pageKey]) {
+    document.querySelectorAll("[data-page-heading]").forEach((el) => {
+      el.textContent = titles[pageKey];
+    });
+  }
+  if (cfg.event_subtitle) {
+    document.querySelectorAll("[data-event-subtitle]").forEach((el) => {
+      el.textContent = cfg.event_subtitle;
+    });
+  }
+}
+
+async function initSiteBranding() {
+  applySiteBranding(getCachedSiteConfig());
+  try {
+    const res = await fetch("/api/public/site-config", { credentials: "same-origin" });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data && data.site_config) {
+      applySiteBranding(data.site_config);
+      return data.site_config;
+    }
+  } catch (_) {}
+  return null;
+}
+
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => {
+      initSiteBranding();
+    });
+  } else {
+    initSiteBranding();
+  }
 }

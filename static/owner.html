@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dashboard Kelompok — ExpoQuest</title>
-  <link rel="stylesheet" href="/css/style.css?v=13" />
+  <link rel="stylesheet" href="/css/style.css?v=17" />
 </head>
 <body>
   <header class="topbar no-print">
@@ -12,7 +12,7 @@
       <div class="brand">
         <div class="brand-logo">EQ</div>
         <div>
-          <div>Dashboard Kelompok</div>
+          <div data-page-heading>Dashboard Kelompok</div>
           <div class="muted" id="owner-identity">Memuat data kelompok...</div>
         </div>
       </div>
@@ -75,8 +75,12 @@
           </div>
 
           <div class="form-group">
-            <label for="grp-members">Anggota Kelompok</label>
-            <input id="grp-members" type="text" required placeholder="Contoh: Andi, Budi, Citra, ..." />
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+              <label style="margin:0;">Anggota Kelompok (Nama &amp; NIM Wajib Lengkap)</label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-add-member-row">+ Tambah Anggota</button>
+            </div>
+            <div id="grp-members-rows"></div>
+            <div class="muted" style="margin-top:4px;">NIM digunakan sistem agar penilai wajib memberi komentar ke setiap anggota lain tanpa bisa menilai diri sendiri.</div>
           </div>
 
           <div class="form-group">
@@ -144,13 +148,56 @@
     </section>
   </main>
 
-  <script src="/js/common.js?v=13"></script>
+  <script src="/js/common.js?v=15"></script>
   <script>
     let cachedOwnerData = null;
     let editingGroupId = null;
     let currentGroupImages = [];
+    let currentMemberRows = [];
     let ownerReviewState = { page: 1, pageSize: 10, query: "", groupId: "" };
     let ownerSearchTimer = null;
+
+    function syncMemberRowInputs() {
+      const wrap = document.getElementById("grp-members-rows");
+      if (!wrap) return;
+      const rows = Array.from(wrap.querySelectorAll(".member-editor-row"));
+      currentMemberRows = rows.map((row) => ({
+        nama: row.querySelector(".member-name-input").value,
+        nim: row.querySelector(".member-nim-input").value,
+      }));
+    }
+
+    function renderMemberRows() {
+      const wrap = document.getElementById("grp-members-rows");
+      if (!wrap) return;
+      if (!currentMemberRows.length) {
+        currentMemberRows = [{ nama: "", nim: "" }];
+      }
+      wrap.innerHTML = currentMemberRows
+        .map(
+          (m, idx) => `
+          <div class="member-editor-row">
+            <input type="text" class="member-name-input" value="${escapeHtml(m.nama || "")}" placeholder="Nama lengkap anggota ${idx + 1}" required />
+            <input type="text" class="member-nim-input" value="${escapeHtml(m.nim || "")}" placeholder="NIM anggota ${idx + 1}" required />
+            <button type="button" class="btn btn-danger btn-sm" onclick="removeMemberRow(${idx})" ${currentMemberRows.length <= 1 ? "disabled" : ""} aria-label="Hapus anggota ${idx + 1}">&times;</button>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function removeMemberRow(idx) {
+      syncMemberRowInputs();
+      if (currentMemberRows.length <= 1) return;
+      currentMemberRows.splice(idx, 1);
+      renderMemberRows();
+    }
+
+    document.getElementById("btn-add-member-row").addEventListener("click", () => {
+      syncMemberRowInputs();
+      currentMemberRows.push({ nama: "", nim: "" });
+      renderMemberRows();
+    });
 
     function renderFormImagesPreview() {
       const countEl = document.getElementById("grp-images-count");
@@ -215,7 +262,20 @@
       document.getElementById("grp-code").textContent = ownerNama;
       // document.getElementById("grp-order").textContent = `#${g.route_order || 1}`;
       document.getElementById("grp-name").value = g.product_name || "";
-      document.getElementById("grp-members").value = g.members || "";
+      if (Array.isArray(g.members_list) && g.members_list.length) {
+        currentMemberRows = g.members_list.map((m) => ({ nama: m.nama || "", nim: m.nim || "" }));
+      } else if (g.members && String(g.members).trim()) {
+        currentMemberRows = String(g.members)
+          .split(",")
+          .map((part) => {
+            const match = part.trim().match(/^(.+?)\s*\(([^()]+)\)$/);
+            return match ? { nama: match[1].trim(), nim: match[2].trim() } : { nama: part.trim(), nim: "" };
+          })
+          .filter((item) => item.nama);
+      } else {
+        currentMemberRows = [{ nama: "", nim: "" }];
+      }
+      renderMemberRows();
       document.getElementById("grp-desc").value = g.description || "";
       currentGroupImages = Array.isArray(g.images) ? [...g.images].slice(0, 3) : [];
       renderFormImagesPreview();
@@ -228,6 +288,9 @@
         } else if (g.url_unlocked) {
           pillEl.className = "pill success";
           pillEl.textContent = "Lengkap • Akses Link Terbuka";
+        } else if (g.presentation_status === "closed") {
+          pillEl.className = "pill neutral";
+          pillEl.textContent = "Selesai • Penilaian Ditutup";
         } else {
           pillEl.className = "pill warning";
           pillEl.textContent = "Lengkap • Link Terkunci";
@@ -251,6 +314,16 @@
               </button>
             </div>
           `;
+        } else if (g.is_profile_complete && g.admin_locked) {
+          bannerEl.style.borderColor = "#fca5a5";
+          bannerEl.style.background = "#fef2f2";
+          bannerEl.style.color = "#991b1b";
+          bannerEl.innerHTML = "<strong>Penilaian Ditutup &amp; Dikunci Admin:</strong> Sesi penilaian untuk kelas Anda telah ditutup final oleh Admin. Statistik dan komentar masuk tetap dapat Anda pantau di bawah.";
+        } else if (g.is_profile_complete && g.presentation_status === "closed") {
+          bannerEl.style.borderColor = "var(--border)";
+          bannerEl.style.background = "var(--surface-alt)";
+          bannerEl.style.color = "#334155";
+          bannerEl.innerHTML = "<strong>Presentasi Selesai — Penilaian Ditutup:</strong> Sesi penilaian untuk kelompok Anda telah ditutup oleh PJ Kelas. Statistik dan komentar masuk tetap dapat Anda pantau di bawah.";
         } else if (g.is_profile_complete) {
           bannerEl.style.borderColor = "#fcd34d";
           bannerEl.style.background = "#fffbeb";
@@ -292,14 +365,28 @@
         showToast("Tidak ada kelompok untuk diperbarui.", "error");
         return;
       }
+      syncMemberRowInputs();
+      const cleanedMembers = currentMemberRows.map((m) => ({
+        nama: String(m.nama || "").trim(),
+        nim: String(m.nim || "").replace(/\s+/g, "").trim(),
+      }));
       const payload = {
         product_name: document.getElementById("grp-name").value.trim(),
-        members: document.getElementById("grp-members").value.trim(),
+        members_list: cleanedMembers,
         description: document.getElementById("grp-desc").value.trim(),
         images: currentGroupImages,
       };
-      if (!payload.product_name || !payload.members || !payload.description) {
-        showToast("Judul presentasi, anggota kelompok, dan deskripsi singkat wajib diisi.", "error");
+      if (!payload.product_name || !payload.description) {
+        showToast("Judul presentasi dan deskripsi singkat wajib diisi.", "error");
+        return;
+      }
+      if (!cleanedMembers.length || cleanedMembers.some((m) => m.nama.length < 2 || m.nim.length < 3)) {
+        showToast("Setiap anggota wajib diisi Nama (min. 2 karakter) dan NIM (min. 3 karakter).", "error");
+        return;
+      }
+      const nimSet = new Set(cleanedMembers.map((m) => m.nim.toLowerCase()));
+      if (nimSet.size !== cleanedMembers.length) {
+        showToast("Terdapat NIM anggota yang sama/duplikat dalam daftar kelompok.", "error");
         return;
       }
       if (currentGroupImages.length !== 3) {
@@ -404,6 +491,26 @@
         ? reviews
             .map((r, idx) => {
               const displayNum = meta.total - ((meta.page - 1) * meta.page_size + idx);
+              const memberReviews = Array.isArray(r.member_reviews) ? r.member_reviews : [];
+              const memberHtml = memberReviews.length
+                ? `<div class="member-review-list">
+                    <div class="muted" style="font-size:0.78rem; font-weight:600;">Komentar per Anggota:</div>
+                    ${memberReviews
+                      .map(
+                        (mr) => `
+                      <div class="member-review-item">
+                        <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:2px;">
+                          <strong>${escapeHtml(mr.member_name)}</strong>
+                          <span class="muted">${escapeHtml(mr.member_nim)}</span>
+                        </div>
+                        <div>${escapeHtml(mr.comment)}</div>
+                        <div style="margin-top:4px;">${renderSentimentChips(mr.pos_keywords, mr.neg_keywords)}</div>
+                      </div>
+                    `
+                      )
+                      .join("")}
+                  </div>`
+                : "";
               return `
             <div class="review-item">
               <div class="review-meta">
@@ -415,6 +522,7 @@
               </div>
               <div>${escapeHtml(r.comment)}</div>
               <div style="margin-top:6px;">${renderSentimentChips(r.pos_keywords, r.neg_keywords)}</div>
+              ${memberHtml}
               <div class="muted" style="margin-top:4px;">${escapeHtml(formatDateTime(r.created_at))}</div>
             </div>
           `;

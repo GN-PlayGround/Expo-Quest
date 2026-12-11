@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ExpoQuest — Presentasi Streaming</title>
-  <link rel="stylesheet" href="/css/style.css?v=13" />
+  <link rel="stylesheet" href="/css/style.css?v=14" />
 </head>
 
 <body>
@@ -15,8 +15,8 @@
         <img id="visitor-avatar" class="avatar-img hidden" alt="Foto Mahasiswa" />
         <div id="visitor-avatar-fallback" class="brand-logo">EQ</div>
         <div>
-          <div>ExpoQuest</div>
-          <div class="muted" id="visitor-identity">Presentasi Streaming Prodi SI UINSA Surabaya</div>
+          <div data-brand-name>ExpoQuest</div>
+          <div class="muted" id="visitor-identity" data-event-subtitle>Presentasi Streaming SI UINSA</div>
         </div>
       </div>
       <div class="user-pill">
@@ -49,7 +49,7 @@
           </div>
         </div>
 
-        <form id="form-lookup" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;">
+        <form id="form-lookup" class="lookup-form" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;">
           <input id="input-stand-code" type="text"
             placeholder="Tempel URL unik kelompok (contoh: /r/klp-a01-...) atau kode" style="flex: 1 1 200px;"
             required />
@@ -96,12 +96,20 @@
             </div>
 
             <div class="form-group">
-              <label for="review-comment">Ulasan Presentasi (Kritik &amp; Saran)</label>
+              <label for="review-comment">Ulasan Presentasi Kelompok (Kritik &amp; Saran)</label>
               <textarea id="review-comment" required minlength="3"
                 placeholder="Tuliskan kelebihan penyampaian/materi kelompok ini serta saran perbaikannya (min. 12 kata untuk lencana Pengulas Kritis)..."></textarea>
               <div class="word-meter">
                 <span>Tip: Tulis ulasan spesifik &amp; orisinal (tidak copy-paste) untuk lencana Kualitas.</span>
               </div>
+            </div>
+
+            <div id="self-member-notice" class="profile-kv hidden" style="margin-bottom: 12px; border-color: #93c5fd; background: #eff6ff; color: #1e40af;"></div>
+
+            <div class="form-group" id="member-reviews-section">
+              <label style="margin-bottom: 4px;">Komentar Wajib untuk Setiap Anggota Kelompok</label>
+              <div class="muted" style="margin-bottom: 8px;">Semua anggota kelompok yang tampil di bawah wajib diberi komentar (tidak boleh pilih-pilih).</div>
+              <div id="member-reviews-inputs"></div>
             </div>
 
             <button type="submit" class="btn btn-success" id="btn-submit-review" style="width: 100%;">
@@ -206,11 +214,12 @@
     </section>
   </main>
 
-  <script src="/js/common.js?v=13"></script>
+  <script src="/js/common.js?v=15"></script>
   <script>
     let currentStandCode = null;
     let currentScanPass = null;
     let currentRawToken = null;
+    let currentReviewableMembers = [];
     let selectedRating = 0;
     let cachedDashboard = null;
     let groupSessionFilter = "all";
@@ -272,10 +281,18 @@
       currentStandCode = null;
       currentScanPass = null;
       currentRawToken = null;
+      currentReviewableMembers = [];
       document.getElementById("stand-review-box").classList.add("hidden");
       document.getElementById("stand-empty-hint").classList.remove("hidden");
       document.getElementById("input-stand-code").value = "";
       document.getElementById("review-comment").value = "";
+      const selfNotice = document.getElementById("self-member-notice");
+      if (selfNotice) {
+        selfNotice.classList.add("hidden");
+        selfNotice.textContent = "";
+      }
+      const memberInputs = document.getElementById("member-reviews-inputs");
+      if (memberInputs) memberInputs.innerHTML = "";
       updateWordMeter();
       setRatingStars(0);
       const browser = document.getElementById("groups-browser-card");
@@ -291,11 +308,74 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    function showAlreadyReviewedState(rating, comment, posKeywords, negKeywords) {
+    function renderMemberReviewsHtml(memberReviews) {
+      if (!Array.isArray(memberReviews) || !memberReviews.length) return "";
+      return `
+        <div class="member-review-list">
+          <div class="muted" style="font-size:0.78rem; font-weight:600;">Komentar per Anggota:</div>
+          ${memberReviews
+            .map(
+              (mr) => `
+            <div class="member-review-item">
+              <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:2px;">
+                <strong>${escapeHtml(mr.member_name)}</strong>
+                <span class="muted">${escapeHtml(mr.member_nim)}</span>
+              </div>
+              <div>${escapeHtml(mr.comment)}</div>
+              <div style="margin-top:4px;">${renderSentimentChips(mr.pos_keywords, mr.neg_keywords)}</div>
+            </div>
+          `
+            )
+            .join("")}
+        </div>
+      `;
+    }
+
+    function renderMemberCommentInputs(members, isSelfMember, selfMember) {
+      const selfNotice = document.getElementById("self-member-notice");
+      if (selfNotice) {
+        if (isSelfMember && selfMember) {
+          selfNotice.classList.remove("hidden");
+          selfNotice.innerHTML = `<strong>Info Anggota Kelompok:</strong> Anda terdaftar sebagai <strong>${escapeHtml(selfMember.nama)} (${escapeHtml(selfMember.nim)})</strong> pada kelompok ini. Anda tetap dapat menilai kelompok ini dan anggota lainnya, namun Anda tidak dapat menilai diri sendiri.`;
+        } else {
+          selfNotice.classList.add("hidden");
+          selfNotice.textContent = "";
+        }
+      }
+      const container = document.getElementById("member-reviews-inputs");
+      if (!container) return;
+      if (!members.length) {
+        container.innerHTML = `<div class="muted">Tidak ada anggota lain yang perlu diberi komentar pada kelompok ini.</div>`;
+        return;
+      }
+      container.innerHTML = members
+        .map(
+          (m, idx) => `
+          <div class="member-review-box">
+            <div class="member-review-box-head">
+              <strong>${idx + 1}. ${escapeHtml(m.nama)}</strong>
+              <span class="pill neutral" style="font-size:0.72rem; padding:1px 8px;">${escapeHtml(m.nim)}</span>
+            </div>
+            <textarea
+              class="member-review-input"
+              data-member-nim="${escapeHtml(m.nim)}"
+              data-member-name="${escapeHtml(m.nama)}"
+              required
+              minlength="3"
+              placeholder="Tuliskan masukan atau komentar konstruktif untuk ${escapeHtml(m.nama)}..."
+              style="min-height: 74px;"
+            ></textarea>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    function showAlreadyReviewedState(rating, comment, posKeywords, negKeywords, memberReviews = []) {
       document.getElementById("already-reviewed-banner").classList.remove("hidden");
       document.getElementById("form-submit-review").classList.add("hidden");
       document.getElementById("already-reviewed-detail").innerHTML =
-        `<div>${renderStarsText(rating)}</div><div style="margin-top:4px;">"${escapeHtml(comment)}"</div>`;
+        `<div>${renderStarsText(rating)}</div><div style="margin-top:4px;">"${escapeHtml(comment)}"</div>${renderMemberReviewsHtml(memberReviews)}`;
       document.getElementById("already-reviewed-sentiment").innerHTML =
         renderSentimentChips(posKeywords, negKeywords);
     }
@@ -329,18 +409,25 @@
 
         const alreadyBox = document.getElementById("already-reviewed-banner");
         const reviewForm = document.getElementById("form-submit-review");
+        currentReviewableMembers = Array.isArray(stand.reviewable_members) ? stand.reviewable_members : [];
         if (data.already_reviewed && data.my_review) {
           showAlreadyReviewedState(
             data.my_review.rating,
             data.my_review.comment,
             data.my_review.pos_keywords,
-            data.my_review.neg_keywords
+            data.my_review.neg_keywords,
+            data.my_review.member_reviews || []
           );
         } else {
           alreadyBox.classList.add("hidden");
           reviewForm.classList.remove("hidden");
           setRatingStars(0);
           document.getElementById("review-comment").value = "";
+          renderMemberCommentInputs(
+            currentReviewableMembers,
+            Boolean(stand.is_self_member),
+            stand.self_member || null
+          );
           updateWordMeter();
         }
       } catch (err) {
@@ -361,6 +448,21 @@
         return;
       }
       const comment = document.getElementById("review-comment").value.trim();
+      const memberInputs = Array.from(document.querySelectorAll("#member-reviews-inputs .member-review-input"));
+      const memberReviewsPayload = [];
+      for (const inp of memberInputs) {
+        const mComment = inp.value.trim();
+        const mName = inp.dataset.memberName || "anggota";
+        if (mComment.length < 3) {
+          showToast(`Komentar untuk ${mName} wajib diisi (minimal 3 karakter).`, "error");
+          inp.focus();
+          return;
+        }
+        memberReviewsPayload.push({
+          member_nim: inp.dataset.memberNim,
+          comment: mComment,
+        });
+      }
       const submitBtn = document.getElementById("btn-submit-review");
       const origLabel = submitBtn.textContent;
       submitBtn.disabled = true;
@@ -372,6 +474,7 @@
             stand_code: currentStandCode,
             rating: selectedRating,
             comment,
+            member_reviews: memberReviewsPayload,
             scan_pass: currentScanPass,
             qr_token: currentRawToken,
           }),
@@ -382,7 +485,8 @@
           selectedRating,
           comment,
           sent.pos_keywords || [],
-          sent.neg_keywords || []
+          sent.neg_keywords || [],
+          res.member_reviews || []
         );
         document.getElementById("input-stand-code").value = "";
         await loadDashboard();
@@ -411,25 +515,31 @@
       });
       root.innerHTML = filtered.length
         ? filtered
-          .map((g) => `
+          .map((g) => {
+            const isClosed = !g.already_reviewed && !g.url_unlocked && g.presentation_status === "closed";
+            return `
               <div class="group-card-item ${g.already_reviewed ? "reviewed" : ""}">
                 <div>
                   <div style="display:flex; justify-content:space-between; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
                     <span class="pill neutral" style="font-size:0.72rem; padding:2px 8px;">${escapeHtml(g.category)}</span>
-                    <span class="pill ${g.already_reviewed ? "success" : "warning"}" style="font-size:0.72rem; padding:2px 8px;">
-                      ${g.already_reviewed ? "Sudah Diulas" : `${g.review_count} penilai`}
+                    <span class="pill ${g.already_reviewed ? "success" : (isClosed ? "neutral" : "warning")}" style="font-size:0.72rem; padding:2px 8px;">
+                      ${g.already_reviewed ? "Sudah Diulas" : (isClosed ? "Selesai • Ditutup" : `${g.review_count} penilai`)}
                     </span>
                   </div>
                   <strong style="display:block; font-size:0.95rem;">${escapeHtml(g.product_name)}</strong>
                   <div class="muted">${escapeHtml(g.owner_name || g.stand_code)}${g.images && g.images.length ? ` • ${g.images.length} gambar` : ""}${g.members ? ` • ${escapeHtml(g.members).slice(0, 48)}` : ""}</div>
                 </div>
-                <button type="button" class="btn ${g.already_reviewed ? "btn-secondary" : "btn-primary"} btn-sm" onclick="selectStandFromRoute('${escapeHtml(g.url_slug || g.stand_code)}')">
-                  ${g.already_reviewed ? "Lihat Ulasan Saya" : "Nilai Presentasi"}
-                </button>
+                ${isClosed
+                  ? `<button type="button" class="btn btn-secondary btn-sm" disabled>Penilaian Ditutup</button>`
+                  : `<button type="button" class="btn ${g.already_reviewed ? "btn-secondary" : "btn-primary"} btn-sm" onclick="selectStandFromRoute('${escapeHtml(g.url_slug || g.stand_code)}')">
+                      ${g.already_reviewed ? "Lihat Ulasan Saya" : "Nilai Presentasi"}
+                    </button>`
+                }
               </div>
-            `)
+            `;
+          })
           .join("")
-        : `<p class="muted">Belum ada kelompok pada filter kelas/sesi ini.</p>`;
+        : `<p class="muted">Belum ada kelompok yang akses link-nya dibuka oleh PJ Kelas pada filter ini.</p>`;
     }
 
     document.querySelectorAll("[data-sess-filter]").forEach((btn) => {
@@ -669,6 +779,7 @@
               </div>
               <div>${escapeHtml(r.comment)}</div>
               <div style="margin-top:6px;">${renderSentimentChips(r.pos_keywords, r.neg_keywords)}</div>
+              ${renderMemberReviewsHtml(r.member_reviews || [])}
               <div class="muted" style="margin-top:4px;">${escapeHtml(formatDateTime(r.reviewed_at))}</div>
             </div>
           `

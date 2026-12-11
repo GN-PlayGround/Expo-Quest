@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import threading
 from collections import Counter
@@ -29,6 +30,94 @@ load_dotenv(BASE_DIR / ".env")
 
 WIB = timezone(timedelta(hours=7))
 RANKING_INTERVAL_SECONDS = 3600  # 1 hour
+
+CLASS_ORDER = ("Kelas C", "Kelas B", "Kelas A")
+DEFAULT_CLASS_SCHEDULES: dict[str, dict[str, str]] = {
+    "Kelas C": {"present_start": "08:00", "present_end": "10:00", "close_reminder": "12:00"},
+    "Kelas B": {"present_start": "12:00", "present_end": "13:30", "close_reminder": "14:00"},
+    "Kelas A": {"present_start": "14:00", "present_end": "16:00", "close_reminder": "16:00"},
+}
+_HHMM_RE = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+
+
+DEFAULT_SITE_CONFIG: dict[str, Any] = {
+    "site_name": "ExpoQuest",
+    "event_subtitle": "Presentasi Streaming SI UINSA",
+    "page_titles": {
+        "index": "ExpoQuest",
+        "visitor": "ExpoQuest — Presentasi Streaming",
+        "visitor_login": "ExpoQuest — Masuk Penilai",
+        "owner": "Dashboard Kelompok — ExpoQuest",
+        "owner_login": "Portal Kelompok — ExpoQuest",
+        "pj": "Dashboard PJ Kelas — ExpoQuest",
+        "pj_login": "Portal PJ Kelas — ExpoQuest",
+        "admin": "Dashboard Admin — ExpoQuest",
+        "admin_login": "Portal Admin & Dosen — ExpoQuest",
+    },
+}
+
+
+def normalize_site_config(raw: Any) -> dict[str, Any]:
+    parsed: Any = raw
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw or "{}")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            parsed = {}
+    if not isinstance(parsed, dict):
+        parsed = {}
+    default_titles = DEFAULT_SITE_CONFIG["page_titles"]
+    raw_titles = parsed.get("page_titles") if isinstance(parsed.get("page_titles"), dict) else {}
+    site_name = str(parsed.get("site_name") or DEFAULT_SITE_CONFIG["site_name"]).strip()[:80] or DEFAULT_SITE_CONFIG["site_name"]
+    event_subtitle = (
+        str(parsed.get("event_subtitle") or DEFAULT_SITE_CONFIG["event_subtitle"]).strip()[:140]
+        or DEFAULT_SITE_CONFIG["event_subtitle"]
+    )
+    titles: dict[str, str] = {}
+    for key, fallback in default_titles.items():
+        val = str(raw_titles.get(key) or fallback).strip()[:120]
+        titles[key] = val or fallback
+    return {
+        "site_name": site_name,
+        "event_subtitle": event_subtitle,
+        "page_titles": titles,
+    }
+
+
+def normalize_locked_classes(raw: Any) -> dict[str, bool]:
+    parsed: Any = raw
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw or "{}")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            parsed = {}
+    if not isinstance(parsed, dict):
+        parsed = {}
+    return {cls_name: bool(parsed.get(cls_name, False)) for cls_name in CLASS_ORDER}
+
+
+def normalize_class_schedules(raw: Any) -> dict[str, dict[str, str]]:
+    parsed: Any = raw
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw or "{}")
+        except (TypeError, ValueError, json.JSONDecodeError):
+            parsed = {}
+    if not isinstance(parsed, dict):
+        parsed = {}
+    out: dict[str, dict[str, str]] = {}
+    for cls_name in CLASS_ORDER:
+        defaults = DEFAULT_CLASS_SCHEDULES[cls_name]
+        entry = parsed.get(cls_name) if isinstance(parsed.get(cls_name), dict) else {}
+        p_start = str(entry.get("present_start") or defaults["present_start"]).strip()
+        p_end = str(entry.get("present_end") or defaults["present_end"]).strip()
+        c_rem = str(entry.get("close_reminder") or defaults["close_reminder"]).strip()
+        out[cls_name] = {
+            "present_start": p_start if _HHMM_RE.match(p_start) else defaults["present_start"],
+            "present_end": p_end if _HHMM_RE.match(p_end) else defaults["present_end"],
+            "close_reminder": c_rem if _HHMM_RE.match(c_rem) else defaults["close_reminder"],
+        }
+    return out
 
 _POOL_LOCK = threading.Lock()
 _RANKING_LOCK = threading.Lock()
@@ -190,11 +279,22 @@ def _migrate_existing_schema(conn: Connection[dict[str, Any]]) -> None:
 
     # Group presentation profile fields (3 classes x 3 sessions + static unique URL slug)
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS members TEXT NOT NULL DEFAULT ''")
+    conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS members_json TEXT NOT NULL DEFAULT '[]'")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS features TEXT NOT NULL DEFAULT ''")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS user_limit TEXT NOT NULL DEFAULT ''")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS target_users TEXT NOT NULL DEFAULT ''")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS images_json TEXT NOT NULL DEFAULT '[]'")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS url_unlocked BOOLEAN NOT NULL DEFAULT FALSE")
+    conn.execute(
+        "ALTER TABLE products ADD COLUMN IF NOT EXISTS presentation_status TEXT NOT NULL DEFAULT 'pending'"
+    )
+    conn.execute("ALTER TABLE products DROP CONSTRAINT IF EXISTS products_presentation_status_check")
+    conn.execute(
+        "ALTER TABLE products ADD CONSTRAINT products_presentation_status_check CHECK (presentation_status IN ('pending', 'open', 'closed'))"
+    )
+    conn.execute(
+        "UPDATE products SET presentation_status = 'open' WHERE url_unlocked = TRUE AND presentation_status <> 'open'"
+    )
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS zone TEXT NOT NULL DEFAULT 'Sesi 1'")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS route_order INTEGER NOT NULL DEFAULT 1")
     conn.execute("ALTER TABLE products ADD COLUMN IF NOT EXISTS session_number INTEGER NOT NULL DEFAULT 1")
@@ -312,6 +412,31 @@ def _migrate_existing_schema(conn: Connection[dict[str, Any]]) -> None:
         "UPDATE exhibition_settings SET qr_secret = %s WHERE id = 1 AND (qr_secret IS NULL OR qr_secret = '')",
         (secrets.token_hex(24),),
     )
+    conn.execute(
+        "ALTER TABLE exhibition_settings ADD COLUMN IF NOT EXISTS class_schedules_json TEXT NOT NULL DEFAULT '{}'"
+    )
+    existing_sched = conn.execute(
+        "SELECT class_schedules_json FROM exhibition_settings WHERE id = 1"
+    ).fetchone()
+    if existing_sched is not None and (not existing_sched.get("class_schedules_json") or existing_sched.get("class_schedules_json") == "{}"):
+        conn.execute(
+            "UPDATE exhibition_settings SET class_schedules_json = %s WHERE id = 1",
+            (json.dumps(DEFAULT_CLASS_SCHEDULES, ensure_ascii=False),),
+        )
+    conn.execute(
+        "ALTER TABLE exhibition_settings ADD COLUMN IF NOT EXISTS site_config_json TEXT NOT NULL DEFAULT '{}'"
+    )
+    existing_site = conn.execute(
+        "SELECT site_config_json FROM exhibition_settings WHERE id = 1"
+    ).fetchone()
+    if existing_site is not None and (not existing_site.get("site_config_json") or existing_site.get("site_config_json") == "{}"):
+        conn.execute(
+            "UPDATE exhibition_settings SET site_config_json = %s WHERE id = 1",
+            (json.dumps(DEFAULT_SITE_CONFIG, ensure_ascii=False),),
+        )
+    conn.execute(
+        "ALTER TABLE exhibition_settings ADD COLUMN IF NOT EXISTS locked_classes_json TEXT NOT NULL DEFAULT '{}'"
+    )
 
 
 def init_db() -> None:
@@ -357,12 +482,14 @@ def init_db() -> None:
             category TEXT NOT NULL,
             session_number INTEGER NOT NULL DEFAULT 1,
             members TEXT NOT NULL DEFAULT '',
+            members_json TEXT NOT NULL DEFAULT '[]',
             description TEXT NOT NULL,
             features TEXT NOT NULL DEFAULT '',
             user_limit TEXT NOT NULL DEFAULT '',
             target_users TEXT NOT NULL DEFAULT '',
             images_json TEXT NOT NULL DEFAULT '[]',
             url_unlocked BOOLEAN NOT NULL DEFAULT FALSE,
+            presentation_status TEXT NOT NULL DEFAULT 'pending' CHECK (presentation_status IN ('pending', 'open', 'closed')),
             zone TEXT NOT NULL DEFAULT 'Sesi 1',
             route_order INTEGER NOT NULL DEFAULT 1,
             badge_name TEXT NOT NULL,
@@ -388,6 +515,25 @@ def init_db() -> None:
         "CREATE INDEX IF NOT EXISTS idx_reviews_product_id ON reviews (product_id)",
         "CREATE INDEX IF NOT EXISTS idx_reviews_visitor_id ON reviews (visitor_id)",
         """
+        CREATE TABLE IF NOT EXISTS member_reviews (
+            id SERIAL PRIMARY KEY,
+            review_id INTEGER NOT NULL REFERENCES reviews(id) ON DELETE CASCADE,
+            product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+            visitor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            member_name TEXT NOT NULL,
+            member_nim TEXT NOT NULL,
+            comment TEXT NOT NULL,
+            pos_keywords_json TEXT NOT NULL DEFAULT '[]',
+            neg_keywords_json TEXT NOT NULL DEFAULT '[]',
+            pos_count INTEGER NOT NULL DEFAULT 0,
+            neg_count INTEGER NOT NULL DEFAULT 0,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            UNIQUE (review_id, member_nim)
+        )
+        """,
+        "CREATE INDEX IF NOT EXISTS idx_member_reviews_review_id ON member_reviews (review_id)",
+        "CREATE INDEX IF NOT EXISTS idx_member_reviews_product_id ON member_reviews (product_id)",
+        """
         CREATE TABLE IF NOT EXISTS exhibition_settings (
             id INTEGER PRIMARY KEY CHECK (id = 1),
             enforce_schedule BOOLEAN NOT NULL DEFAULT FALSE,
@@ -397,6 +543,9 @@ def init_db() -> None:
             queue_window_seconds INTEGER NOT NULL DEFAULT 10,
             require_dynamic_qr BOOLEAN NOT NULL DEFAULT FALSE,
             qr_secret TEXT NOT NULL DEFAULT '',
+            class_schedules_json TEXT NOT NULL DEFAULT '{}',
+            site_config_json TEXT NOT NULL DEFAULT '{}',
+            locked_classes_json TEXT NOT NULL DEFAULT '{}',
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
         """,
@@ -505,6 +654,9 @@ def get_exhibition_settings(conn: Connection[dict[str, Any]] | None = None) -> d
             "queue_burst_limit": 5,
             "queue_window_seconds": 10,
             "require_dynamic_qr": True,
+            "class_schedules": normalize_class_schedules(None),
+            "site_config": normalize_site_config(None),
+            "locked_classes": normalize_locked_classes(None),
             "updated_at": to_iso(utc_now()),
         }
     return {
@@ -514,8 +666,70 @@ def get_exhibition_settings(conn: Connection[dict[str, Any]] | None = None) -> d
         "queue_burst_limit": int(row["queue_burst_limit"]),
         "queue_window_seconds": int(row["queue_window_seconds"]),
         "require_dynamic_qr": bool(row.get("require_dynamic_qr", True)),
+        "class_schedules": normalize_class_schedules(row.get("class_schedules_json")),
+        "site_config": normalize_site_config(row.get("site_config_json")),
+        "locked_classes": normalize_locked_classes(row.get("locked_classes_json")),
         "updated_at": to_iso(row["updated_at"]),
     }
+
+
+def compute_class_schedule_alerts(
+    conn: Connection[dict[str, Any]],
+    class_schedules: dict[str, dict[str, str]] | None = None,
+    locked_classes: dict[str, bool] | None = None,
+) -> list[dict[str, Any]]:
+    """Compute per-class open/closed status, admin lock state, and overdue reminders (WIB)."""
+    cfg = get_exhibition_settings(conn) if (class_schedules is None or locked_classes is None) else {}
+    schedules = class_schedules or cfg["class_schedules"]
+    locks = locked_classes if locked_classes is not None else cfg["locked_classes"]
+    rows = conn.execute(
+        """
+        SELECT category, url_unlocked, presentation_status
+        FROM products
+        """
+    ).fetchall()
+    counts: dict[str, dict[str, int]] = {
+        cls_name: {"total": 0, "open": 0, "closed": 0, "pending": 0}
+        for cls_name in CLASS_ORDER
+    }
+    for r in rows:
+        cat = str(r.get("category") or "Kelas A")
+        if cat not in counts:
+            counts[cat] = {"total": 0, "open": 0, "closed": 0, "pending": 0}
+        counts[cat]["total"] += 1
+        is_admin_locked = bool(locks.get(cat, False))
+        st = str(r.get("presentation_status") or ("open" if r.get("url_unlocked") else "pending"))
+        if not is_admin_locked and (bool(r.get("url_unlocked")) or st == "open"):
+            counts[cat]["open"] += 1
+        elif is_admin_locked or st == "closed":
+            counts[cat]["closed"] += 1
+        else:
+            counts[cat]["pending"] += 1
+
+    now_hhmm = wib_now().strftime("%H:%M")
+    alerts: list[dict[str, Any]] = []
+    for cls_name in CLASS_ORDER:
+        sched = schedules.get(cls_name, DEFAULT_CLASS_SCHEDULES[cls_name])
+        c_stats = counts[cls_name]
+        close_rem = sched["close_reminder"]
+        is_admin_locked = bool(locks.get(cls_name, False))
+        is_overdue = (not is_admin_locked) and c_stats["open"] > 0 and now_hhmm >= close_rem
+        alerts.append(
+            {
+                "category": cls_name,
+                "present_start": sched["present_start"],
+                "present_end": sched["present_end"],
+                "close_reminder": close_rem,
+                "now_wib": now_hhmm,
+                "total_groups": c_stats["total"],
+                "open_count": c_stats["open"],
+                "closed_count": c_stats["closed"],
+                "pending_count": c_stats["pending"],
+                "admin_locked": is_admin_locked,
+                "is_overdue": is_overdue,
+            }
+        )
+    return alerts
 
 
 def get_qr_secret(conn: Connection[dict[str, Any]] | None = None) -> str:
