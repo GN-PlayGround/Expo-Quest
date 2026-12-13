@@ -282,10 +282,11 @@
 
             <div class="form-group">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-                <label style="margin:0;">Anggota Kelompok (Nama &amp; NIM)</label>
+                <label style="margin:0;">Anggota Kelompok (Urut Sesuai Urutan Presentasi)</label>
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-own-add-member">+ Tambah Anggota</button>
               </div>
               <div id="own-members-rows"></div>
+              <div class="muted" style="margin-top:4px;">Baris 1 = Anggota 1 (presenter pertama), baris 2 = Anggota 2, dst. Identitas asli disembunyikan di halaman penilai.</div>
             </div>
 
             <!--
@@ -575,11 +576,11 @@
         -->
         <div class="form-group">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-            <label style="margin:0;">Anggota Kelompok (Nama &amp; NIM)</label>
+            <label style="margin:0;">Anggota Kelompok (Urut Sesuai Urutan Presentasi)</label>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-edit-grp-add-member">+ Tambah Anggota</button>
           </div>
           <div id="edit-grp-members-rows"></div>
-          <div class="muted" style="margin-top:4px;">NIM digunakan sistem agar penilai wajib memberi komentar ke setiap anggota lain tanpa bisa menilai diri sendiri.</div>
+          <div class="muted" style="margin-top:4px;">Baris 1 = Anggota 1 (presenter pertama), baris 2 = Anggota 2, dst. NIM dipakai server untuk memblokir self-review dan tetap disamarkan di halaman penilai.</div>
         </div>
         <!--
         <div class="form-group">
@@ -599,7 +600,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js?v=17"></script>
+  <script src="/js/common.js?v=18"></script>
   <script>
     let currentUserRole = "admin";
 
@@ -741,8 +742,8 @@
           .map(
             (m, idx) => `
             <div class="member-editor-row">
-              <input type="text" class="member-name-input" value="${escapeHtml(m.nama || "")}" placeholder="Nama lengkap anggota ${idx + 1}" />
-              <input type="text" class="member-nim-input" value="${escapeHtml(m.nim || "")}" placeholder="NIM anggota ${idx + 1}" />
+              <input type="text" class="member-name-input" value="${escapeHtml(m.nama || "")}" placeholder="Nama Anggota ${idx + 1} (Presenter ke-${idx + 1})" />
+              <input type="text" class="member-nim-input" value="${escapeHtml(m.nim || "")}" placeholder="NIM Anggota ${idx + 1}" />
               <button type="button" class="btn btn-danger btn-sm member-remove-btn" data-idx="${idx}" ${rows.length <= 1 ? "disabled" : ""} aria-label="Hapus anggota ${idx + 1}">&times;</button>
             </div>
           `

@@ -593,9 +593,9 @@ th {
   background: #f1f5f9;
 }
 
-.rank-1 { background: #fef3c7; color: #b45309; }
-.rank-2 { background: #e2e8f0; color: #334155; }
-.rank-3 { background: #ffedd5; color: #c2410c; }
+.rank-1 { background: #fef08a; color: #854d0e; border: 1px solid #facc15; }
+.rank-2 { background: #e2e8f0; color: #334155; border: 1px solid #94a3b8; }
+.rank-3 { background: #fed7aa; color: #9a3412; border: 1px solid #fb923c; }
 
 .review-item {
   border: 1px solid var(--border);
@@ -1185,10 +1185,53 @@ th {
 
 @keyframes shimmerSweep {
   0% {
-    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+    transform: translateX(-160%) skewX(-22deg);
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
   }
   100% {
-    transform: translateX(220%) skewX(-22deg);
+    opacity: 0;
+    transform: translateX(320%) skewX(-22deg);
+  }
+}
+
+@keyframes shimmerLoop2Way {
+  0% {
+    opacity: 0;
+    transform: translateX(-160%) skewX(-22deg);
+  }
+  2% {
+    opacity: 1;
+  }
+  7% {
+    opacity: 1;
+  }
+  9.5% {
+    opacity: 0;
+    transform: translateX(320%) skewX(-22deg);
+  }
+  50% {
+    opacity: 0;
+    transform: translateX(320%) skewX(22deg);
+  }
+  52% {
+    opacity: 1;
+  }
+  57% {
+    opacity: 1;
+  }
+  59.5% {
+    opacity: 0;
+    transform: translateX(-160%) skewX(22deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-160%) skewX(-22deg);
   }
 }
 
@@ -1222,9 +1265,11 @@ th {
   left: 0;
   width: 45%;
   height: 100%;
+  opacity: 0;
+  transform: translateX(-160%) skewX(-22deg);
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.72), transparent);
   pointer-events: none;
-  animation: shimmerSweep 1.25s ease-out 0.2s 1;
+  animation: shimmerSweep 1.25s ease-out 0.2s 1 forwards;
 }
 
 .celebrate-emblem-stage {
@@ -1283,11 +1328,18 @@ th {
 .share-card-3d-wrap::after {
   content: "";
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   width: 45%;
+  height: 100%;
+  opacity: 0;
+  transform: translateX(-160%) skewX(-22deg);
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
   pointer-events: none;
-  animation: shimmerSweep 1.15s ease-out 0.25s 1;
+}
+
+.share-card-3d-wrap.shimmer-active::after {
+  animation: shimmerLoop2Way 12s ease-in-out 0.3s infinite;
 }
 
 /* Word Counter & Static URL Helpers */

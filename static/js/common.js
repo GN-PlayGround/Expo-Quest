@@ -562,22 +562,6 @@ function renderLeaderboardWidget(containerId, snapshot, onAutoRefresh, options =
     kelas_c: snapshot.kelas_c_rankings || [],
   };
 
-  const terms = snapshot.global_query_terms || [];
-  const termsHtml = terms.length
-    ? `<div class="term-chips">
-         <span class="muted" style="align-self:center; margin-right:4px;">Topik Ulasan Populer:</span>
-         ${terms
-           .slice(0, 8)
-           .map(
-             (t) =>
-               `<span class="term-chip">${escapeHtml(t.term)} (${Math.round(
-                 (t.tfidf_weight || 0) * 100
-               )}%)</span>`
-           )
-           .join("")}
-       </div>`
-    : "";
-
   const headerRight = isLive
     ? `<div class="pill success"><span class="live-dot"></span> LIVE (${escapeHtml(formatDateTime(snapshot.generated_at))})</div>`
     : `<div class="pill warning">Update berikutnya: <span id="${containerId}-countdown">--:--</span></div>`;
@@ -600,7 +584,6 @@ function renderLeaderboardWidget(containerId, snapshot, onAutoRefresh, options =
       <button type="button" class="tab-btn ${state.tab === "kelas_b" ? "active" : ""}" data-tab="kelas_b">Kelas B (${lists.kelas_b.length})</button>
       <button type="button" class="tab-btn ${state.tab === "kelas_c" ? "active" : ""}" data-tab="kelas_c">Kelas C (${lists.kelas_c.length})</button>
     </div>
-    ${termsHtml}
     <div class="list-toolbar">
       <input type="search" id="${containerId}-search" value="${escapeHtml(state.query)}" placeholder="Cari nama kelompok atau kode..." aria-label="Cari peringkat kelompok" />
     </div>
@@ -897,7 +880,13 @@ async function openShareCardModal(profile, badges, visitedCount, totalPoints, op
     document.getElementById("btn-close-share").addEventListener("click", () => modal.classList.remove("open"));
 
     const wrap = document.getElementById("share-card-3d-wrap");
+    wrap.addEventListener("animationend", (e) => {
+      if (e.animationName === "shareCardReveal") {
+        wrap.classList.remove("reveal");
+      }
+    });
     wrap.addEventListener("mousemove", (e) => {
+      wrap.classList.remove("reveal");
       const rect = wrap.getBoundingClientRect();
       const dx = (e.clientX - rect.left) / rect.width - 0.5;
       const dy = (e.clientY - rect.top) / rect.height - 0.5;
@@ -909,9 +898,10 @@ async function openShareCardModal(profile, badges, visitedCount, totalPoints, op
   }
 
   const wrapEl = document.getElementById("share-card-3d-wrap");
-  wrapEl.classList.remove("reveal");
+  wrapEl.style.transform = "";
+  wrapEl.classList.remove("reveal", "shimmer-active");
   void wrapEl.offsetWidth;
-  wrapEl.classList.add("reveal");
+  wrapEl.classList.add("reveal", "shimmer-active");
 
   const unlocked = (badges || []).filter((b) => b.unlocked);
   const shareText =

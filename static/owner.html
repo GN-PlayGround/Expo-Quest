@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dashboard Kelompok — ExpoQuest</title>
   <link rel="stylesheet" href="/css/style.css?v=17" />
 </head>
+
 <body>
   <header class="topbar no-print">
     <div class="topbar-inner">
@@ -30,7 +32,10 @@
         <div class="card-header">
           <div>
             <h2 class="card-title" id="group-form-title">Profil Kelompok</h2>
-            <p class="card-subtitle">Lengkapi <strong>judul presentasi</strong>, <strong>anggota kelompok</strong>, <strong>deskripsi singkat materi</strong>, dan <strong>3 gambar presentasi</strong> agar tautan penilaian dapat dibuka oleh PJ Kelas.</p>
+            <p class="card-subtitle">Lengkapi <strong>judul presentasi</strong>, <strong>anggota kelompok</strong>,
+              <strong>deskripsi materi</strong>, dan <strong>3 gambar presentasi</strong> agar tautan penilaian
+              dapat dibuka oleh PJ Kelas.
+            </p>
           </div>
           <span class="pill neutral hidden" id="owner-profile-status-pill">-</span>
         </div>
@@ -76,16 +81,18 @@
 
           <div class="form-group">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-              <label style="margin:0;">Anggota Kelompok (Nama &amp; NIM Wajib Lengkap)</label>
+              <label style="margin:0;">Anggota Kelompok (Urut Sesuai Urutan Presentasi)</label>
               <button type="button" class="btn btn-secondary btn-sm" id="btn-add-member-row">+ Tambah Anggota</button>
             </div>
             <div id="grp-members-rows"></div>
-            <div class="muted" style="margin-top:4px;">NIM digunakan sistem agar penilai wajib memberi komentar ke setiap anggota lain tanpa bisa menilai diri sendiri.</div>
+            <div class="muted" style="margin-top:4px;">Wajib diurutkan sesuai urutan tampil saat live streaming (baris 1
+              = <strong>Anggota 1</strong>, baris 2 = <strong>Anggota 2</strong>, dst.).</div>
           </div>
 
           <div class="form-group">
-            <label for="grp-desc">Deskripsi Singkat Materi</label>
-            <textarea id="grp-desc" required placeholder="Ringkasan topik atau karya yang dipresentasikan..."></textarea>
+            <label for="grp-desc">Deskripsi Materi</label>
+            <textarea id="grp-desc" required
+              placeholder="Ringkasan topik atau karya yang dipresentasikan..."></textarea>
           </div>
 
           <div class="form-group">
@@ -94,7 +101,8 @@
               <span class="pill neutral" id="grp-images-count">0 / 3 gambar</span>
             </div>
             <input id="grp-images-input" type="file" accept="image/png,image/jpeg,image/webp" multiple />
-            <div class="muted" style="margin-top:4px;">Format PNG, JPG, atau WEBP. Klik gambar untuk memperbesar atau tombol × untuk menghapus.</div>
+            <div class="muted" style="margin-top:4px;">Format PNG, JPG, atau WEBP. Klik gambar untuk memperbesar atau
+              tombol × untuk menghapus.</div>
             <div id="grp-images-preview" class="group-gallery"></div>
           </div>
 
@@ -136,12 +144,14 @@
       <div class="card-header">
         <div>
           <h2 class="card-title">Masukan Penilai (Anonim)</h2>
-          <p class="card-subtitle">Identitas mahasiswa disembunyikan; keyword positif &amp; negatif otomatis ditandai.</p>
+          <p class="card-subtitle">Identitas mahasiswa disembunyikan; keyword positif &amp; negatif otomatis ditandai.
+          </p>
         </div>
         <span class="pill neutral">Mode Anonim Aktif</span>
       </div>
       <div class="list-toolbar">
-        <input type="search" id="owner-reviews-search" placeholder="Cari isi komentar..." aria-label="Cari masukan penilai" />
+        <input type="search" id="owner-reviews-search" placeholder="Cari isi komentar..."
+          aria-label="Cari masukan penilai" />
       </div>
       <div id="anonymous-reviews-list"></div>
       <div id="owner-reviews-pagination"></div>
@@ -177,8 +187,8 @@
         .map(
           (m, idx) => `
           <div class="member-editor-row">
-            <input type="text" class="member-name-input" value="${escapeHtml(m.nama || "")}" placeholder="Nama lengkap anggota ${idx + 1}" required />
-            <input type="text" class="member-nim-input" value="${escapeHtml(m.nim || "")}" placeholder="NIM anggota ${idx + 1}" required />
+            <input type="text" class="member-name-input" value="${escapeHtml(m.nama || "")}" placeholder="Nama Anggota ${idx + 1} (Presenter ke-${idx + 1})" required />
+            <input type="text" class="member-nim-input" value="${escapeHtml(m.nim || "")}" placeholder="NIM Anggota ${idx + 1}" required />
             <button type="button" class="btn btn-danger btn-sm" onclick="removeMemberRow(${idx})" ${currentMemberRows.length <= 1 ? "disabled" : ""} aria-label="Hapus anggota ${idx + 1}">&times;</button>
           </div>
         `
@@ -377,7 +387,7 @@
         images: currentGroupImages,
       };
       if (!payload.product_name || !payload.description) {
-        showToast("Judul presentasi dan deskripsi singkat wajib diisi.", "error");
+        showToast("Judul presentasi dan deskripsi wajib diisi.", "error");
         return;
       }
       if (!cleanedMembers.length || cleanedMembers.some((m) => m.nama.length < 2 || m.nim.length < 3)) {
@@ -489,15 +499,15 @@
 
       listEl.innerHTML = reviews.length
         ? reviews
-            .map((r, idx) => {
-              const displayNum = meta.total - ((meta.page - 1) * meta.page_size + idx);
-              const memberReviews = Array.isArray(r.member_reviews) ? r.member_reviews : [];
-              const memberHtml = memberReviews.length
-                ? `<div class="member-review-list">
+          .map((r, idx) => {
+            const displayNum = meta.total - ((meta.page - 1) * meta.page_size + idx);
+            const memberReviews = Array.isArray(r.member_reviews) ? r.member_reviews : [];
+            const memberHtml = memberReviews.length
+              ? `<div class="member-review-list">
                     <div class="muted" style="font-size:0.78rem; font-weight:600;">Komentar per Anggota:</div>
                     ${memberReviews
-                      .map(
-                        (mr) => `
+                .map(
+                  (mr) => `
                       <div class="member-review-item">
                         <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:2px;">
                           <strong>${escapeHtml(mr.member_name)}</strong>
@@ -507,11 +517,11 @@
                         <div style="margin-top:4px;">${renderSentimentChips(mr.pos_keywords, mr.neg_keywords)}</div>
                       </div>
                     `
-                      )
-                      .join("")}
+                )
+                .join("")}
                   </div>`
-                : "";
-              return `
+              : "";
+            return `
             <div class="review-item">
               <div class="review-meta">
                 <div>
@@ -526,8 +536,8 @@
               <div class="muted" style="margin-top:4px;">${escapeHtml(formatDateTime(r.created_at))}</div>
             </div>
           `;
-            })
-            .join("")
+          })
+          .join("")
         : `<p class="muted">${ownerReviewState.query.trim() ? "Tidak ada masukan yang cocok dengan pencarian." : "Belum ada ulasan yang masuk."}</p>`;
 
       renderPaginationBar("owner-reviews-pagination", meta, (nextPage) => {
@@ -547,4 +557,5 @@
     })();
   </script>
 </body>
+
 </html>

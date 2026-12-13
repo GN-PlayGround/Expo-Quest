@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ExpoQuest — Presentasi Streaming</title>
-  <link rel="stylesheet" href="/css/style.css?v=14" />
+  <link rel="stylesheet" href="/css/style.css?v=22" />
 </head>
 
 <body>
@@ -49,10 +49,10 @@
           </div>
         </div>
 
-        <form id="form-lookup" class="lookup-form" style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;">
-          <input id="input-stand-code" type="text"
-            placeholder="Tempel URL unik kelompok (contoh: /r/klp-a01-...) atau kode" style="flex: 1 1 200px;"
-            required />
+        <form id="form-lookup" class="lookup-form"
+          style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;">
+          <input id="input-stand-code" type="text" placeholder="Tempel URL unik kelompok (contoh: /r/...) atau kode"
+            style="flex: 1 1 200px;" required />
           <button type="submit" class="btn btn-primary" style="flex-shrink: 0;">Buka Kelompok</button>
         </form>
 
@@ -65,7 +65,7 @@
           <div
             style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
             <div>
-              <span class="pill" id="stand-code-pill">KLP-A01</span>
+              <span class="pill" id="stand-code-pill">Kelompok</span>
               <span class="pill neutral" id="stand-cat-pill">Kelas A</span>
               <!-- <span class="pill warning" id="stand-session-pill">Sesi 1</span> -->
               <h3 id="stand-product-name" style="margin: 6px 0 2px;">Judul Presentasi</h3>
@@ -98,17 +98,16 @@
             <div class="form-group">
               <label for="review-comment">Ulasan Presentasi Kelompok (Kritik &amp; Saran)</label>
               <textarea id="review-comment" required minlength="3"
-                placeholder="Tuliskan kelebihan penyampaian/materi kelompok ini serta saran perbaikannya (min. 12 kata untuk lencana Pengulas Kritis)..."></textarea>
-              <div class="word-meter">
-                <span>Tip: Tulis ulasan spesifik &amp; orisinal (tidak copy-paste) untuk lencana Kualitas.</span>
-              </div>
+                placeholder="Tuliskan kelebihan penyampaian/materi kelompok ini serta saran perbaikannya..."></textarea>
             </div>
 
-            <div id="self-member-notice" class="profile-kv hidden" style="margin-bottom: 12px; border-color: #93c5fd; background: #eff6ff; color: #1e40af;"></div>
+            <div id="self-member-notice" class="profile-kv hidden"
+              style="margin-bottom: 12px; border-color: #93c5fd; background: #eff6ff; color: #1e40af;"></div>
 
             <div class="form-group" id="member-reviews-section">
-              <label style="margin-bottom: 4px;">Komentar Wajib untuk Setiap Anggota Kelompok</label>
-              <div class="muted" style="margin-bottom: 8px;">Semua anggota kelompok yang tampil di bawah wajib diberi komentar (tidak boleh pilih-pilih).</div>
+              <label style="margin-bottom: 4px;">Komentar untuk Setiap Anggota Kelompok</label>
+              <div class="muted" style="margin-bottom: 8px;">Penilaian mengikuti urutan presenter saat live streaming
+                (<strong>Anggota 1</strong> = tampil pertama, <strong>Anggota 2</strong> = tampil kedua, dst.).</div>
               <div id="member-reviews-inputs"></div>
             </div>
 
@@ -124,8 +123,7 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">Koleksi 10 Lencana Tantangan</h2>
-            <p class="card-subtitle">Kumpulkan lencana &amp; bagikan kartu pencapaianmu (terbuka min. 3 ulasan untuk
-              Duta Streaming)!</p>
+            <p class="card-subtitle">Kumpulkan lencana &amp; bagikan kartu pencapaianmu</p>
           </div>
           <button type="button" class="btn btn-secondary btn-sm" onclick="triggerShareModal()">
             <svg class="inline-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -214,7 +212,7 @@
     </section>
   </main>
 
-  <script src="/js/common.js?v=15"></script>
+  <script src="/js/common.js?v=19"></script>
   <script>
     let currentStandCode = null;
     let currentScanPass = null;
@@ -314,19 +312,19 @@
         <div class="member-review-list">
           <div class="muted" style="font-size:0.78rem; font-weight:600;">Komentar per Anggota:</div>
           ${memberReviews
-            .map(
-              (mr) => `
+          .map(
+            (mr) => `
             <div class="member-review-item">
               <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:2px;">
                 <strong>${escapeHtml(mr.member_name)}</strong>
-                <span class="muted">${escapeHtml(mr.member_nim)}</span>
+                ${mr.member_nim ? `<span class="muted">${escapeHtml(mr.member_nim)}</span>` : `<span class="muted">Identitas disamarkan</span>`}
               </div>
               <div>${escapeHtml(mr.comment)}</div>
               <div style="margin-top:4px;">${renderSentimentChips(mr.pos_keywords, mr.neg_keywords)}</div>
             </div>
           `
-            )
-            .join("")}
+          )
+          .join("")}
         </div>
       `;
     }
@@ -336,7 +334,7 @@
       if (selfNotice) {
         if (isSelfMember && selfMember) {
           selfNotice.classList.remove("hidden");
-          selfNotice.innerHTML = `<strong>Info Anggota Kelompok:</strong> Anda terdaftar sebagai <strong>${escapeHtml(selfMember.nama)} (${escapeHtml(selfMember.nim)})</strong> pada kelompok ini. Anda tetap dapat menilai kelompok ini dan anggota lainnya, namun Anda tidak dapat menilai diri sendiri.`;
+          selfNotice.innerHTML = `<strong>Info Anggota Kelompok:</strong> Anda terdaftar sebagai <strong>${escapeHtml(selfMember.alias || "anggota")}</strong> pada kelompok ini. Anda tetap dapat menilai presentasi dan anggota lainnya, namun tidak dapat menilai diri sendiri.`;
         } else {
           selfNotice.classList.add("hidden");
           selfNotice.textContent = "";
@@ -353,16 +351,16 @@
           (m, idx) => `
           <div class="member-review-box">
             <div class="member-review-box-head">
-              <strong>${idx + 1}. ${escapeHtml(m.nama)}</strong>
-              <span class="pill neutral" style="font-size:0.72rem; padding:1px 8px;">${escapeHtml(m.nim)}</span>
+              <strong>${escapeHtml(m.alias || `Anggota ${m.order || idx + 1}`)}</strong>
+              <span class="pill neutral" style="font-size:0.72rem; padding:1px 8px;">Presenter Urutan #${Number(m.order || idx + 1)}</span>
             </div>
             <textarea
               class="member-review-input"
-              data-member-nim="${escapeHtml(m.nim)}"
-              data-member-name="${escapeHtml(m.nama)}"
+              data-member-key="${escapeHtml(m.member_key || `anggota-${m.order || idx + 1}`)}"
+              data-member-alias="${escapeHtml(m.alias || `Anggota ${m.order || idx + 1}`)}"
               required
               minlength="3"
-              placeholder="Tuliskan masukan atau komentar konstruktif untuk ${escapeHtml(m.nama)}..."
+              placeholder="Tuliskan masukan atau komentar untuk ${escapeHtml(m.alias || `Anggota ${m.order || idx + 1}`)} (sesuai urutan tampil saat live streaming)..."
               style="min-height: 74px;"
             ></textarea>
           </div>
@@ -397,11 +395,11 @@
         const sessPillEl = document.getElementById("stand-session-pill");
         if (sessPillEl) sessPillEl.textContent = `Sesi ${stand.session_number || 1}`;
         document.getElementById("stand-product-name").textContent = stand.product_name;
-        document.getElementById("stand-meta").textContent = `${stand.owner_name} • ${stand.category}`;
+        document.getElementById("stand-meta").textContent =
+          `${stand.owner_name || "Kelompok"} • ${stand.category}${stand.member_count ? ` • ${stand.member_count} Anggota` : ""}`;
 
         document.getElementById("stand-full-profile").innerHTML = `
           <div><strong>Deskripsi:</strong> ${escapeHtml(stand.description)}</div>
-          ${stand.members ? `<div style="margin-top:4px;"><strong>Anggota Kelompok:</strong> ${escapeHtml(stand.members)}</div>` : ""}
           ${stand.features ? `<div style="margin-top:4px;"><strong>Poin / Fitur:</strong> ${escapeHtml(stand.features)}</div>` : ""}
           ${stand.target_users ? `<div style="margin-top:4px;"><strong>Sasaran:</strong> ${escapeHtml(stand.target_users)}</div>` : ""}
           ${renderGroupImagesGallery(stand.images, stand.product_name)}
@@ -452,14 +450,14 @@
       const memberReviewsPayload = [];
       for (const inp of memberInputs) {
         const mComment = inp.value.trim();
-        const mName = inp.dataset.memberName || "anggota";
+        const mAlias = inp.dataset.memberAlias || "anggota";
         if (mComment.length < 3) {
-          showToast(`Komentar untuk ${mName} wajib diisi (minimal 3 karakter).`, "error");
+          showToast(`Komentar untuk ${mAlias} wajib diisi (minimal 3 karakter).`, "error");
           inp.focus();
           return;
         }
         memberReviewsPayload.push({
-          member_nim: inp.dataset.memberNim,
+          member_key: inp.dataset.memberKey,
           comment: mComment,
         });
       }
@@ -527,14 +525,14 @@
                     </span>
                   </div>
                   <strong style="display:block; font-size:0.95rem;">${escapeHtml(g.product_name)}</strong>
-                  <div class="muted">${escapeHtml(g.owner_name || g.stand_code)}${g.images && g.images.length ? ` • ${g.images.length} gambar` : ""}${g.members ? ` • ${escapeHtml(g.members).slice(0, 48)}` : ""}</div>
+                  <div class="muted">${escapeHtml(g.owner_name || "Kelompok")}${g.images && g.images.length ? ` • ${g.images.length} gambar` : ""}${g.member_count ? ` • ${g.member_count} anggota` : ""}</div>
                 </div>
                 ${isClosed
-                  ? `<button type="button" class="btn btn-secondary btn-sm" disabled>Penilaian Ditutup</button>`
-                  : `<button type="button" class="btn ${g.already_reviewed ? "btn-secondary" : "btn-primary"} btn-sm" onclick="selectStandFromRoute('${escapeHtml(g.url_slug || g.stand_code)}')">
+                ? `<button type="button" class="btn btn-secondary btn-sm" disabled>Penilaian Ditutup</button>`
+                : `<button type="button" class="btn ${g.already_reviewed ? "btn-secondary" : "btn-primary"} btn-sm" onclick="selectStandFromRoute('${escapeHtml(g.url_slug || g.stand_code)}')">
                       ${g.already_reviewed ? "Lihat Ulasan Saya" : "Nilai Presentasi"}
                     </button>`
-                }
+              }
               </div>
             `;
           })
@@ -617,7 +615,6 @@
             (item) =>
               String(item.product_name || "").toLowerCase().includes(q) ||
               String(item.owner_name || "").toLowerCase().includes(q) ||
-              String(item.stand_code || "").toLowerCase().includes(q) ||
               String(item.category || "").toLowerCase().includes(q)
           )
           : base;
@@ -761,7 +758,7 @@
           (r) =>
             String(r.product_name || "").toLowerCase().includes(q) ||
             String(r.owner_name || "").toLowerCase().includes(q) ||
-            String(r.stand_code || "").toLowerCase().includes(q) ||
+            String(r.category || "").toLowerCase().includes(q) ||
             String(r.comment || "").toLowerCase().includes(q)
         )
         : allReviews;
@@ -774,7 +771,7 @@
             (r) => `
             <div class="review-item">
               <div class="review-meta">
-                <strong>${escapeHtml(r.product_name)} (${escapeHtml(r.owner_name || r.stand_code)} • ${escapeHtml(r.category)})</strong>
+                <strong>${escapeHtml(r.product_name)} (${escapeHtml(r.owner_name || "Kelompok")} • ${escapeHtml(r.category)})</strong>
                 <div>${renderStarsText(r.rating)}</div>
               </div>
               <div>${escapeHtml(r.comment)}</div>

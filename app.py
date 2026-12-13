@@ -869,6 +869,70 @@ def _split_reviewable_members(
     return reviewable, self_member
 
 
+def _build_visitor_member_slots(
+    members_list: list[dict[str, str]], visitor_nim: str
+) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]], dict[str, Any] | None]:
+    """Map real group members to anonymous sequential slots (Anggota 1..N) for reviewers."""
+    norm_nim = re.sub(r"\s+", "", str(visitor_nim or "").strip()).lower()
+    slots_by_key: dict[str, dict[str, Any]] = {}
+    reviewable_aliases: list[dict[str, Any]] = []
+    self_alias: dict[str, Any] | None = None
+
+    for idx, m in enumerate(members_list, start=1):
+        m_nim = str(m.get("nim") or "").strip()
+        m_nim_norm = re.sub(r"\s+", "", m_nim).lower()
+        member_key = f"anggota-{idx}"
+        alias = f"Anggota {idx}"
+        is_self = bool(norm_nim and m_nim_norm == norm_nim)
+
+        slots_by_key[member_key] = {
+            "member_key": member_key,
+            "alias": alias,
+            "order": idx,
+            "nama": str(m.get("nama") or "").strip(),
+            "nim": m_nim,
+            "nim_norm": m_nim_norm,
+            "is_self": is_self,
+        }
+        public_slot = {
+            "member_key": member_key,
+            "alias": alias,
+            "order": idx,
+        }
+        if is_self:
+            self_alias = public_slot
+        else:
+            reviewable_aliases.append(public_slot)
+
+    return slots_by_key, reviewable_aliases, self_alias
+
+
+def _anonymize_member_reviews_for_visitor(
+    member_reviews: list[dict[str, Any]], members_list: list[dict[str, str]]
+) -> list[dict[str, Any]]:
+    """Replace real member names & NIMs with Anggota 1..N aliases in visitor-facing payloads."""
+    order_by_nim: dict[str, int] = {}
+    for idx, m in enumerate(members_list, start=1):
+        nim_norm = re.sub(r"\s+", "", str(m.get("nim") or "").strip()).lower()
+        if nim_norm:
+            order_by_nim[nim_norm] = idx
+
+    anonymized: list[dict[str, Any]] = []
+    for pos, mr in enumerate(member_reviews, start=1):
+        nim_norm = re.sub(r"\s+", "", str(mr.get("member_nim") or "").strip()).lower()
+        order = order_by_nim.get(nim_norm, pos)
+        anonymized.append(
+            {
+                "member_name": f"Anggota {order}",
+                "member_nim": "",
+                "comment": mr.get("comment") or "",
+                "pos_keywords": mr.get("pos_keywords") or [],
+                "neg_keywords": mr.get("neg_keywords") or [],
+            }
+        )
+    return anonymized
+
+
 def _fetch_member_reviews_map(conn: Any, review_ids: list[int]) -> dict[int, list[dict[str, Any]]]:
     if not review_ids:
         return {}
@@ -2029,42 +2093,51 @@ class PameranHandler(BaseHTTPRequestHandler):
         ]
         local_ranking = compute_local_ranking(docs, visitor_reviews_for_local, min_stands=8)
         visited_ids = {int(r["product_id"]) for r in visited_rows}
+        members_by_pid = {
+            int(g["product_id"]): _parse_members_json(g.get("members_json"))
+            for g in all_groups
+        }
 
         locked_classes = settings.get("locked_classes") or {}
-        groups_list = [
-            {
-                "product_id": int(g["product_id"]),
-                "stand_code": g["stand_code"],
-                "url_slug": g.get("url_slug") or g["stand_code"],
-                "product_name": g["product_name"],
-                "category": g["category"],
-                "session_number": int(g.get("session_number") or 1),
-                "members": g.get("members") or "",
-                "members_list": _parse_members_json(g.get("members_json")),
-                "images": _parse_images_json(g.get("images_json")),
-                "owner_name": g["owner_name"],
-                "url_unlocked": bool(g.get("url_unlocked")) and not bool(locked_classes.get(g["category"], False)),
-                "presentation_status": (
-                    "closed"
-                    if bool(locked_classes.get(g["category"], False))
-                    else (
-                        "open"
-                        if bool(g.get("url_unlocked"))
-                        else ("closed" if g.get("presentation_status") == "closed" else "pending")
-                    )
-                ),
-                "review_count": int(g["review_count"]),
-                "already_reviewed": int(g["product_id"]) in visited_ids,
-            }
-            for g in all_groups
-            if _compute_group_completeness(g)[0]
-            and (
-                bool(g.get("url_unlocked"))
-                or g.get("presentation_status") == "closed"
-                or bool(locked_classes.get(g["category"], False))
-                or int(g["product_id"]) in visited_ids
+        groups_list = []
+        for g in all_groups:
+            if not (
+                _compute_group_completeness(g)[0]
+                and (
+                    bool(g.get("url_unlocked"))
+                    or g.get("presentation_status") == "closed"
+                    or bool(locked_classes.get(g["category"], False))
+                    or int(g["product_id"]) in visited_ids
+                )
+            ):
+                continue
+            g_members = members_by_pid.get(int(g["product_id"]), [])
+            groups_list.append(
+                {
+                    "product_id": int(g["product_id"]),
+                    "stand_code": g["stand_code"],
+                    "url_slug": g.get("url_slug") or g["stand_code"],
+                    "product_name": g["product_name"],
+                    "category": g["category"],
+                    "session_number": int(g.get("session_number") or 1),
+                    "member_count": len(g_members),
+                    "members": f"{len(g_members)} Anggota (Identitas Dianonimkan)" if g_members else "",
+                    "images": _parse_images_json(g.get("images_json")),
+                    "owner_name": g["owner_name"],
+                    "url_unlocked": bool(g.get("url_unlocked")) and not bool(locked_classes.get(g["category"], False)),
+                    "presentation_status": (
+                        "closed"
+                        if bool(locked_classes.get(g["category"], False))
+                        else (
+                            "open"
+                            if bool(g.get("url_unlocked"))
+                            else ("closed" if g.get("presentation_status") == "closed" else "pending")
+                        )
+                    ),
+                    "review_count": int(g["review_count"]),
+                    "already_reviewed": int(g["product_id"]) in visited_ids,
+                }
             )
-        ]
 
         reviews = [
             {
@@ -2080,7 +2153,10 @@ class PameranHandler(BaseHTTPRequestHandler):
                 "comment": r["comment"],
                 "pos_keywords": json.loads(r.get("pos_keywords_json") or "[]"),
                 "neg_keywords": json.loads(r.get("neg_keywords_json") or "[]"),
-                "member_reviews": member_reviews_map.get(int(r["review_id"]), []),
+                "member_reviews": _anonymize_member_reviews_for_visitor(
+                    member_reviews_map.get(int(r["review_id"]), []),
+                    members_by_pid.get(int(r["product_id"]), []),
+                ),
                 "reviewed_at": to_iso(r["reviewed_at"]),
             }
             for r in visited_rows
@@ -2135,7 +2211,7 @@ class PameranHandler(BaseHTTPRequestHandler):
                     403,
                     {
                         "error": (
-                            f"Kelompok {product['owner_name']} ({product['stand_code']}) belum melengkapi semua keperluan "
+                            f"Kelompok {product['owner_name']} belum melengkapi semua keperluan "
                             f"({', '.join(missing)}), sehingga belum siap dinilai."
                         )
                     },
@@ -2174,6 +2250,10 @@ class PameranHandler(BaseHTTPRequestHandler):
 
         scan_pass = issue_scan_pass(user["id"], product["stand_code"], secret) if existing is None else None
 
+        stand_payload = dict(product)
+        members_list = _parse_members_json(stand_payload.pop("members_json", "[]"))
+        _, reviewable_aliases, self_alias = _build_visitor_member_slots(members_list, user.get("nim") or "")
+
         my_review = None
         if existing is not None:
             my_review = {
@@ -2181,18 +2261,18 @@ class PameranHandler(BaseHTTPRequestHandler):
                 "comment": existing["comment"],
                 "pos_keywords": json.loads(existing.get("pos_keywords_json") or "[]"),
                 "neg_keywords": json.loads(existing.get("neg_keywords_json") or "[]"),
-                "member_reviews": existing_member_reviews,
+                "member_reviews": _anonymize_member_reviews_for_visitor(existing_member_reviews, members_list),
                 "created_at": to_iso(existing["created_at"]),
             }
 
-        stand_payload = dict(product)
-        members_list = _parse_members_json(stand_payload.pop("members_json", "[]"))
-        reviewable_members, self_member = _split_reviewable_members(members_list, user.get("nim") or "")
         stand_payload["images"] = _parse_images_json(stand_payload.pop("images_json", "[]"))
-        stand_payload["members_list"] = members_list
-        stand_payload["reviewable_members"] = reviewable_members
-        stand_payload["is_self_member"] = self_member is not None
-        stand_payload["self_member"] = self_member
+        stand_payload["member_count"] = len(members_list)
+        stand_payload["members"] = (
+            f"{len(members_list)} Anggota (Identitas Dianonimkan)" if members_list else ""
+        )
+        stand_payload["reviewable_members"] = reviewable_aliases
+        stand_payload["is_self_member"] = self_alias is not None
+        stand_payload["self_member"] = self_alias
 
         self._send_json(
             200,
@@ -2286,7 +2366,10 @@ class PameranHandler(BaseHTTPRequestHandler):
                 return
 
             members_list = _parse_members_json(product.get("members_json"))
-            reviewable_members, self_member = _split_reviewable_members(members_list, user.get("nim") or "")
+            slots_by_key, _, _ = _build_visitor_member_slots(members_list, user.get("nim") or "")
+            slot_by_nim = {s["nim_norm"]: s for s in slots_by_key.values() if s["nim_norm"]}
+            expected_keys = {k for k, s in slots_by_key.items() if not s["is_self"]}
+
             raw_member_reviews = data.get("member_reviews")
             if raw_member_reviews is None:
                 raw_member_reviews = []
@@ -2294,56 +2377,61 @@ class PameranHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"error": "Format komentar per anggota tidak valid."})
                 return
 
-            expected_by_nim = {m["nim"].lower(): m for m in reviewable_members}
-            self_nim_lower = self_member["nim"].lower() if self_member else ""
             cleaned_member_reviews: list[dict[str, Any]] = []
-            seen_submitted_nims: set[str] = set()
+            seen_submitted_keys: set[str] = set()
 
             for entry in raw_member_reviews:
                 if not isinstance(entry, dict):
                     self._send_json(400, {"error": "Format komentar anggota tidak valid."})
                     return
-                m_nim = re.sub(r"\s+", "", str(entry.get("member_nim") or "").strip())
-                m_key = m_nim.lower()
-                if self_nim_lower and m_key == self_nim_lower:
+                m_key_raw = str(entry.get("member_key") or "").strip().lower()
+                target_slot = slots_by_key.get(m_key_raw)
+                if target_slot is None:
+                    m_nim_raw = re.sub(r"\s+", "", str(entry.get("member_nim") or "").strip()).lower()
+                    target_slot = slot_by_nim.get(m_nim_raw)
+                if target_slot is None:
+                    self._send_json(400, {"error": "Target anggota pada kelompok ini tidak ditemukan."})
+                    return
+                if target_slot["is_self"]:
                     self._send_json(403, {"error": "Anda tidak dapat menilai atau memberi komentar untuk diri sendiri."})
                     return
-                if m_key not in expected_by_nim:
-                    self._send_json(400, {"error": f"Anggota dengan NIM '{m_nim}' tidak ditemukan pada daftar anggota yang dapat dinilai."})
+
+                resolved_key = target_slot["member_key"]
+                if resolved_key in seen_submitted_keys:
+                    self._send_json(400, {"error": f"Komentar untuk {target_slot['alias']} dikirim lebih dari satu kali."})
                     return
-                if m_key in seen_submitted_nims:
-                    self._send_json(400, {"error": f"Komentar untuk NIM '{m_nim}' dikirim lebih dari satu kali."})
-                    return
-                seen_submitted_nims.add(m_key)
+                seen_submitted_keys.add(resolved_key)
 
                 m_comment = str(entry.get("comment") or "").strip()
-                target_member = expected_by_nim[m_key]
                 if len(m_comment) < 3:
                     self._send_json(
                         400,
-                        {"error": f"Komentar untuk {target_member['nama']} minimal 3 karakter."},
+                        {"error": f"Komentar untuk {target_slot['alias']} minimal 3 karakter."},
                     )
                     return
                 m_sent = analyze_sentiment_keywords(m_comment)
                 cleaned_member_reviews.append(
                     {
-                        "member_name": target_member["nama"],
-                        "member_nim": target_member["nim"],
+                        "alias": target_slot["alias"],
+                        "member_name": target_slot["nama"],
+                        "member_nim": target_slot["nim"],
                         "comment": m_comment,
                         "sentiment": m_sent,
                     }
                 )
 
-            if len(seen_submitted_nims) != len(expected_by_nim):
-                missing_names = [
-                    m["nama"] for key, m in expected_by_nim.items() if key not in seen_submitted_nims
+            if len(seen_submitted_keys) != len(expected_keys):
+                missing_aliases = [
+                    slots_by_key[k]["alias"]
+                    for k in sorted(expected_keys, key=lambda item_k: slots_by_key[item_k]["order"])
+                    if k not in seen_submitted_keys
                 ]
                 self._send_json(
                     400,
                     {
                         "error": (
                             "Semua anggota kelompok selain diri sendiri wajib diberi komentar: "
-                            + ", ".join(missing_names)
+                            + ", ".join(missing_aliases)
                         )
                     },
                 )
@@ -2417,8 +2505,8 @@ class PameranHandler(BaseHTTPRequestHandler):
                 "sentiment": sentiment,
                 "member_reviews": [
                     {
-                        "member_name": mr["member_name"],
-                        "member_nim": mr["member_nim"],
+                        "member_name": mr["alias"],
+                        "member_nim": "",
                         "comment": mr["comment"],
                         "pos_keywords": mr["sentiment"]["pos_keywords"],
                         "neg_keywords": mr["sentiment"]["neg_keywords"],

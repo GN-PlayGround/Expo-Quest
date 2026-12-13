@@ -544,14 +544,18 @@ def compute_global_ranking(
             )
 
             p_scores = personal_accum.get(pid, [])
-            personal_bm25_norm = (sum(p_scores) / len(p_scores)) if p_scores else bm25f_norm
+            personal_bm25_norm = (
+                (sum(p_scores) / len(p_scores))
+                if p_scores
+                else (0.5 * bayes_rating_norm + 0.5 * sentiment_info_norm)
+            )
             bm25f_score_val = bm25f_raw[pid]
 
             final_score = 100.0 * (
-                0.35 * bm25f_norm
-                + 0.15 * sentiment_info_norm
-                + 0.25 * bayes_rating_norm
+                0.35 * bayes_rating_norm
+                + 0.35 * sentiment_info_norm
                 + 0.15 * visit_norm
+                + 0.05 * bm25f_norm
                 + 0.10 * personal_bm25_norm
             )
             field_contrib = field_contribs[pid]

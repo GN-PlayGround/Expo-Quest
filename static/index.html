@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ExpoQuest</title>
-  <link rel="stylesheet" href="/css/style.css?v=14" />
+  <link rel="stylesheet" href="/css/style.css?v=24" />
   <style>
     .stage-topbar {
       background: var(--surface);
@@ -65,18 +65,33 @@
     }
 
     .podium-card.podium-1 {
-      background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%);
-      border-color: #fcd34d;
+      background: linear-gradient(165deg, #fef9c3 0%, #fffdf2 55%, #ffffff 100%);
+      border: 1.5px solid #facc15;
+      box-shadow: 0 6px 18px rgba(234, 179, 8, 0.10);
+    }
+
+    .podium-card.podium-1 .podium-score {
+      color: #a16207;
     }
 
     .podium-card.podium-2 {
-      background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
-      border-color: #cbd5e1;
+      background: linear-gradient(165deg, #e2e8f0 0%, #f1f5f9 55%, #ffffff 100%);
+      border: 1.5px solid #94a3b8;
+      box-shadow: 0 6px 18px rgba(100, 116, 139, 0.10);
+    }
+
+    .podium-card.podium-2 .podium-score {
+      color: #475569;
     }
 
     .podium-card.podium-3 {
-      background: linear-gradient(180deg, #fff7ed 0%, #ffffff 100%);
-      border-color: #fdba74;
+      background: linear-gradient(165deg, #ffedd5 0%, #fff7ed 55%, #ffffff 100%);
+      border: 1.5px solid #fb923c;
+      box-shadow: 0 6px 18px rgba(234, 88, 12, 0.10);
+    }
+
+    .podium-card.podium-3 .podium-score {
+      color: #c2410c;
     }
 
     .podium-medal {
@@ -122,7 +137,7 @@
       align-items: start;
     }
 
-    .stage-main-grid > * {
+    .stage-main-grid>* {
       min-width: 0;
     }
 
@@ -235,7 +250,7 @@
         <div class="stage-kpi-value" id="pub-stands">0</div>
       </div>
       <div class="stage-kpi">
-        <div class="stage-kpi-label">Mahasiswa Penilai</div>
+        <div class="stage-kpi-label">Total Penilai</div>
         <div class="stage-kpi-value" id="pub-visitors">0</div>
       </div>
       <div class="stage-kpi">
@@ -254,7 +269,7 @@
       <section class="stage-card">
         <div class="card-header">
           <div>
-            <h2 class="card-title" style="font-size: 1.2rem;">Peringkat Global (Kelas A, B, C &amp; Gabungan)</h2>
+            <h2 class="card-title" style="font-size: 1.2rem;">Peringkat Global</h2>
             <p class="card-subtitle">Diperhitungkan otomatis dari kualitas ulasan, sentimen masukan, rating (1–10
               bintang), jumlah penilai, dan preferensi personal.</p>
           </div>
@@ -265,7 +280,6 @@
           <button type="button" class="tab-btn" data-pub-tab="kelas_b">Kelas B</button>
           <button type="button" class="tab-btn" data-pub-tab="kelas_c">Kelas C</button>
         </div>
-        <div id="pub-terms" class="term-chips"></div>
         <div class="list-toolbar">
           <input type="search" id="pub-ranking-search" placeholder="Cari judul presentasi, nama kelompok, atau kelas..."
             aria-label="Cari peringkat global" />
@@ -290,8 +304,8 @@
 
       <aside class="stage-card" style="text-align: center;">
         <h3 style="margin: 0 0 6px; font-size: 1.1rem;">Ikut Menilai &amp; Raih Lencana!</h3>
-        <p class="muted" style="margin: 0 0 12px;">Login ke aplikasi, lalu klik URL unik kelompok yang dibagikan PJ
-          Kelas di ruang streaming.</p>
+        <p class="muted" style="margin: 0 0 12px;">Login ke aplikasi, lalu klik URL unik kelompok yang dibagikan di
+          ruang streaming.</p>
         <div class="url-box" style="margin-bottom: 12px; justify-content: center;">
           <span class="url-code" id="pub-join-url" style="text-align: center;">-</span>
         </div>
@@ -424,12 +438,6 @@
               </div>
             `)
           .join("")
-        : "";
-
-      const terms = data.global_query_terms || [];
-      document.getElementById("pub-terms").innerHTML = terms.length
-        ? `<span class="muted" style="align-self:center; margin-right:4px;">Topik Ulasan Populer:</span>` +
-        terms.slice(0, 10).map((t) => `<span class="term-chip">${escapeHtml(t.term)} (${Math.round((t.tfidf_weight || 0) * 100)}%)</span>`).join("")
         : "";
 
       renderPublicTable(data);
